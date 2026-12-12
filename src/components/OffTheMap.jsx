@@ -55,12 +55,12 @@ export default function OffTheMap() {
 
   return (
     <section id="off-the-map" ref={root} className="relative grid gap-5 px-4 py-[12vh] sm:px-8 md:grid-cols-[1.5fr_1fr]">
-      <div className="otm-card relative overflow-hidden rounded-[28px] border border-white/10 bg-night-2/80 p-6 backdrop-blur-xl sm:p-10">
+      <div className="otm-card relative overflow-hidden rounded-[28px] [container-type:inline-size] border border-white/10 bg-night-2/80 p-6 backdrop-blur-xl sm:p-10">
         <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-branch/20 blur-3xl" />
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-branch">04 / Off the map</p>
         {state === 'found' ? (
           <>
-            <h2 className="mt-4 font-display text-4xl font-extrabold uppercase leading-none text-[#ffd166] sm:text-6xl">
+            <h2 className="mt-4 font-display text-[clamp(1.5rem,9.4cqi,3.75rem)] font-extrabold uppercase leading-none text-[#ffd166]">
               Station Zero.
               <br />
               You found it.
@@ -74,7 +74,7 @@ export default function OffTheMap() {
         ) : (
           <>
             <h2
-              className="glitch mt-4 font-display text-4xl font-extrabold uppercase leading-none sm:text-6xl"
+              className="glitch mt-4 font-display text-[clamp(1.5rem,9.4cqi,3.75rem)] font-extrabold uppercase leading-none"
               data-text="There is an unmarked station."
             >
               There is an unmarked station.
@@ -112,7 +112,7 @@ export default function OffTheMap() {
           </>
         )}
       </div>
-      <div className="otm-card relative overflow-hidden rounded-[28px] border border-white/10 bg-night-2/80 p-6 backdrop-blur-xl sm:p-10">
+      <div className="otm-card relative overflow-hidden rounded-[28px] [container-type:inline-size] border border-white/10 bg-night-2/80 p-6 backdrop-blur-xl sm:p-10">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-chalk-mute">Also on board</p>
         <ul className="mt-5 space-y-2 font-display text-2xl font-bold">
           {onBoard.committees.map((c) => (

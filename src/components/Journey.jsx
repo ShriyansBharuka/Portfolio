@@ -51,12 +51,12 @@ function Panel({ s, i }) {
             </span>
           </h3>
           <p className="p-in mt-5 md:[@media(max-height:820px)]:mt-3 max-w-[30ch] font-display text-xl font-semibold leading-snug sm:text-2xl">{s.tagline}</p>
-          <div className="mt-6 md:[@media(max-height:820px)]:mt-4 grid gap-6 md:grid-cols-[1.4fr_1fr] md:items-end">
+          <div className="mt-6 md:[@media(max-height:820px)]:mt-4 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[1.4fr_1fr] md:items-end">
             <p className="p-in max-w-[52ch] leading-relaxed text-chalk-dim">{s.body}</p>
             {metric && (
               <div className="p-in md:text-right">
                 <div
-                  className="p-metric font-display text-6xl font-extrabold tabular-nums text-ember sm:text-7xl"
+                  className="p-metric font-display text-[12vw] font-extrabold leading-none tabular-nums text-ember sm:text-7xl"
                   data-n={metric.n}
                   data-dec={metric.decimals}
                   data-suffix={metric.suffix}

@@ -626,7 +626,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
     nebulaMat.uniforms.uLook.value.set(mouse.sx * 0.06 - roll * 0.4, mouse.sy * 0.04)
     const labelGate = THREE.MathUtils.smoothstep(current, firstU - 0.012, firstU - 0.002)
     // Past the last card the stations bow out, so nothing sits behind the text below.
-    const stay = 1 - THREE.MathUtils.smoothstep(current, lastU + 0.004, lastU + 0.03)
+    const stay = 1 - THREE.MathUtils.smoothstep(current, lastU + 0.002, lastU + 0.012)
 
     for (const s of stationObjs) {
       const passed = u >= s.u - 0.024
