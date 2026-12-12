@@ -170,6 +170,13 @@ export default function Journey() {
         emit('line:active', name)
       }
       const pickActive = () => {
+        const bnd = window.__lineBounds
+        if (bnd) {
+          const y = window.scrollY
+          const h = window.innerHeight
+          if (y < bnd.start - h * 0.5) return setActive(null)
+          if (y > bnd.end + h * 0.5) return setActive('Next stop')
+        }
         const mid = horizontal ? window.innerWidth / 2 : window.innerHeight / 2
         let best = null
         let bestD = Infinity
@@ -254,15 +261,7 @@ export default function Journey() {
       })
 
       // Above or below the route, the label says so, however you got there (even a jump).
-      const onScroll = () => {
-        const bnd = window.__lineBounds
-        if (!bnd) return
-        const y = window.scrollY
-        const h = window.innerHeight
-        if (y < bnd.start - h * 0.5) setActive(null)
-        else if (y > bnd.end + h * 0.5) setActive('Next stop')
-        else pickActive()
-      }
+      const onScroll = () => window.__lineBounds && pickActive()
       window.addEventListener('scroll', onScroll, { passive: true })
       removeScroll = () => window.removeEventListener('scroll', onScroll)
 
