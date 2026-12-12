@@ -1,177 +1,21 @@
-import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
-import { FiGithub, FiLinkedin, FiArrowDown } from 'react-icons/fi'
+import MiniMap from './MiniMap'
 
-const roles = [
-  'Full-Stack Developer',
-  'AI / ML Engineer',
-  'Entrepreneur in Progress',
-  'Building at VJTI Mumbai',
-]
-
-const Hero = () => {
-  const [roleIdx, setRoleIdx] = useState(0)
-  const [displayed, setDisplayd] = useState('')
-  const [typing, setTyping] = useState(true)
-
-  useEffect(() => {
-    const target = roles[roleIdx]
-    if (typing) {
-      if (displayed.length < target.length) {
-        const t = setTimeout(() => setDisplayd(target.slice(0, displayed.length + 1)), 60)
-        return () => clearTimeout(t)
-      } else {
-        const t = setTimeout(() => setTyping(false), 1800)
-        return () => clearTimeout(t)
-      }
-    } else {
-      if (displayed.length > 0) {
-        const t = setTimeout(() => setDisplayd(displayed.slice(0, -1)), 35)
-        return () => clearTimeout(t)
-      } else {
-        setRoleIdx((i) => (i + 1) % roles.length)
-        setTyping(true)
-      }
-    }
-  }, [displayed, typing, roleIdx])
-
-  const scrollDown = () => {
-    document.querySelector('#about')?.scrollIntoView({ behavior: 'smooth' })
-  }
-
+export default function Hero() {
   return (
-    <section className="relative min-h-screen flex flex-col items-center justify-center px-6 pt-20 overflow-hidden">
-      
-
-      {/* Main name */}
-      <div className="text-center mb-6">
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
-          className="font-mono text-[#06d6f7] text-sm tracking-[0.3em] uppercase mb-3"
-        >
-          &lt; Hello, World /&gt;
-        </motion.p>
-
-        <motion.h1
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.7 }}
-          className="font-display font-black text-5xl md:text-7xl lg:text-8xl tracking-tight leading-none"
-        >
-          <span
-            className="glitch-text text-white"
-            data-text="SHRIYANS"
-          >
-            SHRIYANS
-          </span>
-          <br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#06d6f7] via-[#a855f7] to-[#10f0a0]">
-            BHARUKA
-          </span>
-        </motion.h1>
-      </div>
-
-      {/* Typing role */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.7 }}
-        className="font-mono text-lg md:text-xl text-gray-400 mb-10 h-8 flex items-center"
-      >
-        <span className="text-[#a855f7]">~/</span>&nbsp;
-        <span className="text-white">{displayed}</span>
-        <span className="typing-cursor" />
-      </motion.div>
-
-      {/* Tagline */}
-      <motion.p
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.9 }}
-        className="text-gray-400 text-base md:text-lg text-center max-w-xl mb-12 leading-relaxed"
-      >
-        I build things that <span className="text-[#06d6f7]">think</span>. From AI trading systems to full-stack
-        platforms — turning ambitious ideas into real products.
-      </motion.p>
-
-      {/* CTA buttons */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 1.0 }}
-        className="flex flex-wrap gap-4 justify-center mb-16"
-      >
-        <button
-          onClick={() => document.querySelector('#projects')?.scrollIntoView({ behavior: 'smooth' })}
-          className="px-8 py-3 bg-[#06d6f7] text-black font-display font-bold text-sm tracking-widest rounded-full hover:bg-white transition-all hover:shadow-lg hover:shadow-[#06d6f7]/30"
-        >
-          VIEW PROJECTS
-        </button>
-        <a
-          href="mailto:shriyansbharuka@gmail.com"
-          className="px-8 py-3 border border-[#06d6f7]/40 text-[#06d6f7] font-display font-bold text-sm tracking-widest rounded-full hover:border-[#06d6f7] hover:bg-[#06d6f7]/10 transition-all"
-        >
-          CONTACT ME
-        </a>
-      </motion.div>
-
-      {/* Social links */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.1 }}
-        className="flex gap-5 mb-20"
-      >
-        {[
-          { icon: FiGithub, href: 'https://github.com/ShriyansBharuka', label: 'GitHub' },
-          { icon: FiLinkedin, href: 'https://www.linkedin.com/in/shriyans-bharuka/', label: 'LinkedIn' },
-        ].map(({ icon: Icon, href, label }) => (
-          <a
-            key={label}
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 font-mono text-xs text-gray-500 hover:text-[#06d6f7] transition-colors group"
-          >
-            <Icon size={18} className="group-hover:scale-110 transition-transform" />
-            <span>{label}</span>
-          </a>
-        ))}
-      </motion.div>
-
-      {/* Scroll indicator */}
-      <motion.button
-        onClick={scrollDown}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.3 }}
-        className="absolute bottom-8 flex flex-col items-center gap-2 text-gray-600 hover:text-[#06d6f7] transition-colors"
-      >
-        <span className="font-mono text-xs tracking-widest">SCROLL</span>
-        <motion.div
-          animate={{ y: [0, 6, 0] }}
-          transition={{ duration: 1.4, repeat: Infinity }}
-        >
-          <FiArrowDown size={16} />
-        </motion.div>
-      </motion.button>
-
-      {/* Corner decorations */}
-      <div className="absolute top-24 left-8 font-mono text-xs text-gray-800 leading-6 select-none hidden lg:block">
-        <div>01 // INIT</div>
-        <div>02 // LOAD_STACK</div>
-        <div>03 // BUILD()</div>
-        <div>04 // DEPLOY ✓</div>
-      </div>
-      <div className="absolute top-24 right-8 font-mono text-xs text-gray-800 leading-6 select-none text-right hidden lg:block">
-        <div>VJTI_IT_FY</div>
-        <div>MUMBAI_2025</div>
-        <div>BATCH_2029</div>
-      </div>
+    <section id="top" className="pb-10 pt-14 sm:pt-20">
+      <p className="mb-4 font-mono text-[12px] uppercase tracking-[0.08em] text-ink-muted sm:text-[13px]">
+        Now at: VJTI Mumbai · B.Tech IT · Second year
+      </p>
+      <h1 className="text-[clamp(52px,11vw,112px)] font-extrabold leading-[0.92] tracking-[-0.035em]">
+        Shriyans
+        <br />
+        Bharuka
+      </h1>
+      <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-soft sm:text-xl">
+        I build things and then keep them running. This page is my route so far: every stop is something I shipped,
+        broke, fixed or learned from. Ride along.
+      </p>
+      <MiniMap />
     </section>
   )
 }
-
-export default Hero

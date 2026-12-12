@@ -1,37 +1,29 @@
-import NeuralBg from './components/NeuralBg'
-import Cursor from './components/Cursor'
-import Navbar from './components/Navbar'
+import { useState } from 'react'
+import Header from './components/Header'
 import Hero from './components/Hero'
-import About from './components/About'
-import Projects from './components/Projects'
-import Skills from './components/Skills'
-import Achievements from './components/Achievements'
+import Legend from './components/Legend'
+import Route from './components/Route'
+import OffTheMap from './components/OffTheMap'
 import Contact from './components/Contact'
 import Footer from './components/Footer'
 
-function App() {
-  return (
-    <div className="relative min-h-screen bg-bg text-white">
-      {/* Global effects */}
-      <div className="scanline-overlay" />
-      <NeuralBg />
-      <Cursor />
+export default function App() {
+  const [active, setActive] = useState(null)
 
-      {/* Content */}
-      <div className="relative z-10">
-        <Navbar />
-        <main>
-          <Hero />
-          <About />
-          <Projects />
-          <Skills />
-          <Achievements />
-          <Contact />
-        </main>
-        <Footer />
-      </div>
+  return (
+    <div className="min-h-screen bg-paper">
+      <a href="#route" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-card focus:px-4 focus:py-2">
+        Skip to the route
+      </a>
+      <Header active={active} />
+      <main className="mx-auto max-w-5xl px-5 sm:px-6">
+        <Hero />
+        <Legend />
+        <Route onActiveChange={setActive} />
+        <OffTheMap />
+        <Contact />
+      </main>
+      <Footer />
     </div>
   )
 }
-
-export default App

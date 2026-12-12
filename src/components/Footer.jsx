@@ -1,14 +1,10 @@
-const Footer = () => (
-  <footer className="border-t border-gray-900 py-8 px-6">
-    <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-      <div className="font-display text-sm text-gray-700">
-        <span className="text-[#06d6f7]">SB</span> · Built with React + Framer Motion · Deployed on Vercel
+export default function Footer() {
+  return (
+    <footer className="border-t-2 border-ink">
+      <div className="mx-auto flex max-w-5xl flex-col gap-2 px-5 py-6 font-mono text-[12px] text-ink-muted sm:flex-row sm:justify-between sm:px-6">
+        <span>Shriyans Bharuka · VJTI Mumbai · 2025–2029</span>
+        <span>Hand-built with React and Tailwind. The line keeps growing.</span>
       </div>
-      <div className="font-mono text-xs text-gray-700">
-        Shriyans Bharuka · VJTI Mumbai · 2025–2029
-      </div>
-    </div>
-  </footer>
-)
-
-export default Footer
+    </footer>
+  )
+}
