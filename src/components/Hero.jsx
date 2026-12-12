@@ -61,8 +61,8 @@ export default function Hero({ ready }) {
         <Words masked text="B.Tech IT · VJTI Mumbai · Second year · Builder" />
       </p>
       <h1 className="h-name font-display font-extrabold uppercase leading-[0.82] tracking-[-0.03em]">
-        <Chars text="Shriyans" className="block text-[10.8vw]" />
-        <Chars text="Bharuka" className="block text-[10.8vw] text-ember sm:ml-[6vw]" />
+        <Chars text="Shriyans" className="block text-[10.4vw]" />
+        <Chars text="Bharuka" className="block text-[10.4vw] text-ember sm:ml-[3vw]" />
       </h1>
       <div className="h-fade mt-8 flex flex-col gap-8 sm:mt-10 sm:flex-row sm:items-end sm:justify-between">
         <p className="h-intro max-w-[34rem] text-lg leading-relaxed text-chalk-dim sm:text-xl">
