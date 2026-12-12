@@ -97,8 +97,8 @@ const skyVert = /* glsl */ `
   void main() {
     vColor = aColor;
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = (0.8 + pow(aRand, 6.0) * 2.6) * uPixel;
-    vAlpha = (0.25 + 0.75 * pow(aRand, 2.0)) * (0.65 + 0.35 * sin(uTime * (0.4 + aRand * 1.7) + aRand * 50.0));
+    gl_PointSize = (1.0 + pow(aRand, 5.0) * 3.0) * uPixel;
+    vAlpha = (0.45 + 0.55 * pow(aRand, 2.0)) * (0.65 + 0.35 * sin(uTime * (0.4 + aRand * 1.7) + aRand * 50.0));
     gl_Position = projectionMatrix * mv;
   }
 `
@@ -133,11 +133,11 @@ const nebulaFrag = /* glsl */ `
     vec2 p = (vUv - 0.5) * uAspect * 1.4 + uLook + vec2(uShift * 0.9, uShift * 0.25);
     float n = fbm(p * 1.1 + vec2(uTime * 0.006, 0.0));
     float m = fbm(p * 2.2 + n * 1.6 - vec2(0.0, uTime * 0.004));
-    float warm = pow(smoothstep(0.45, 0.95, m), 2.0);
-    float cool = pow(smoothstep(0.4, 0.9, n), 2.0);
+    float warm = pow(smoothstep(0.4, 0.9, m), 1.6);
+    float cool = pow(smoothstep(0.35, 0.85, n), 1.6);
     // keep the centre (where the text sits) a touch darker
     float centre = 1.0 - 0.55 * smoothstep(0.55, 0.0, length((vUv - 0.5) * vec2(1.0, 1.3)));
-    vec3 col = (vec3(0.55, 0.16, 0.05) * warm * 0.16 + vec3(0.09, 0.14, 0.34) * cool * 0.2) * centre;
+    vec3 col = (vec3(0.55, 0.16, 0.05) * warm * 0.38 + vec3(0.09, 0.14, 0.34) * cool * 0.42) * centre;
     gl_FragColor = vec4(col, 1.0);
   }
 `
@@ -452,7 +452,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
   scene.add(new THREE.Points(starGeo, starMat))
 
   // Far sky that stays at infinity.
-  const skyCount = small ? 1200 : 2400
+  const skyCount = small ? 1600 : 3200
   const skyPos = new Float32Array(skyCount * 3)
   const skyRand = new Float32Array(skyCount)
   const skyCol = new Float32Array(skyCount * 3)
@@ -599,7 +599,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
       camera.updateProjectionMatrix()
     }
     if (dustCount) {
-      const rush = 1.2 + vel * 170
+      const rush = 2.4 + vel * 170
       const len = vel * 5
       for (let i = 0; i < dustCount; i++) {
         const d = dust[i]
