@@ -40,12 +40,20 @@ export default function Scene() {
         setFailed(true)
         return
       }
+      // Before the route the camera glides to the first station; along the route it
+      // follows the cards; after it, it rolls on to the end of the line.
       const onScroll = () => {
+        const y = window.scrollY
         const max = document.documentElement.scrollHeight - window.innerHeight
-        world.setProgress(max > 0 ? window.scrollY / max : 0)
+        const b = window.__lineBounds
+        if (!b || !(b.end > b.start)) return world.setProgress(max > 0 ? y / max : 0)
+        if (y < b.start) world.setRide('pre', b.start > 0 ? y / b.start : 1)
+        else if (y <= b.end) world.setRide('route', (y - b.start) / (b.end - b.start))
+        else world.setRide('post', max > b.end ? (y - b.end) / (max - b.end) : 1)
       }
       onScroll()
       window.addEventListener('scroll', onScroll, { passive: true })
+      cleanups.push(on('line:bounds', onScroll))
       cleanups.push(() => window.removeEventListener('scroll', onScroll))
       if (finePointer() && !reducedMotion()) {
         const onMove = (e) => world.setMouse((e.clientX / window.innerWidth) * 2 - 1, -((e.clientY / window.innerHeight) * 2 - 1))

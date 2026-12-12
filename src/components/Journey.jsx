@@ -35,7 +35,7 @@ function Panel({ s, i }) {
           {String(i + 1).padStart(2, "0")}
         </span>
         <div
-          className={`p-card relative overflow-hidden rounded-[28px] border ${k.border} bg-night-2/75 p-6 backdrop-blur-xl [transform-style:preserve-3d] sm:p-10`}
+          className={`p-card relative overflow-hidden rounded-[28px] border ${k.border} bg-night-2/50 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_30px_80px_-30px_rgba(0,0,0,0.8)] backdrop-blur-md [transform-style:preserve-3d] sm:p-10`}
         >
           <div className="p-glare pointer-events-none absolute inset-0 opacity-0 [background:radial-gradient(600px_circle_at_var(--gx,50%)_var(--gy,50%),rgba(255,255,255,0.09),transparent_40%)]" />
           <div className="p-in flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.18em]">
@@ -107,6 +107,12 @@ export default function Journey() {
 
   useLayoutEffect(() => {
     const reduced = reducedMotion()
+    // Tell the 3D scene where the route starts and ends on the page, so its camera
+    // can stop at the same station as the card on screen.
+    const publish = (st) => {
+      window.__lineBounds = { start: st.start, end: st.end }
+      emit('line:bounds', window.__lineBounds)
+    }
     const ctx = gsap.context(() => {
       const panels = gsap.utils.toArray('.panel')
       const countUp = (panel) => {
@@ -139,12 +145,12 @@ export default function Journey() {
           scale: 0.92,
           opacity: 0,
           transformPerspective: 1200,
-          duration: 1.1,
+          duration: 0.9,
           ease: 'expo.out',
         })
-          .from(panel.querySelector('.p-title'), { yPercent: 110, duration: 0.9, ease: 'expo.out' }, 0.15)
-          .from(panel.querySelectorAll('.p-in'), { y: 26, opacity: 0, stagger: 0.06, duration: 0.7, ease: 'power3.out' }, 0.25)
-          .add(() => countUp(panel), 0.4)
+          .from(panel.querySelector('.p-title'), { yPercent: 110, duration: 0.8, ease: 'expo.out' }, 0.05)
+          .from(panel.querySelectorAll('.p-in'), { y: 22, opacity: 0, stagger: 0.04, duration: 0.6, ease: 'power3.out' }, 0.08)
+          .add(() => countUp(panel), 0.3)
       }
       const markActive = (panel, containerAnimation) =>
         ScrollTrigger.create({
@@ -171,12 +177,14 @@ export default function Journey() {
             start: 'top top',
             end: () => '+=' + dist(),
             invalidateOnRefresh: true,
+            onRefresh: publish,
             onUpdate: (self) => {
               gsap.set(fill.current, { scaleX: self.progress })
               gsap.set(train.current, { left: `${self.progress * 100}%` })
             },
           },
         })
+        publish(slide.scrollTrigger)
         panels.forEach((panel) => {
           gsap.fromTo(
             panel.querySelector('.p-num'),
@@ -205,15 +213,17 @@ export default function Journey() {
             )
           }
         })
-        ScrollTrigger.create({
+        const vt = ScrollTrigger.create({
           trigger: track.current,
           start: 'top center',
           end: 'bottom center',
+          onRefresh: publish,
           onUpdate: (self) => {
             gsap.set(fill.current, { scaleX: self.progress })
             gsap.set(train.current, { left: `${self.progress * 100}%` })
           },
         })
+        publish(vt)
       })
 
       // Leaving the route above or below resets the header.

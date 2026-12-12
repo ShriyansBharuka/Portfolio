@@ -1,10 +1,16 @@
 import * as THREE from 'three'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 
-// The 3D scene behind the page: the route as a glowing line through the dark,
-// with every project as a station. Scrolling the page moves the camera along it.
+// The 3D scene behind the page: the route as a neon track through the dark, with
+// every project as a lit station. Scrolling rides the camera down the track, and
+// while the route section is on screen the camera stops at the same station as the
+// card you are reading.
 
 const COLORS = {
-  origin: new THREE.Color('#9aa0aa'),
+  origin: new THREE.Color('#c3c8d2'),
   main: new THREE.Color('#ff5a1f'),
   branch: new THREE.Color('#5b97ff'),
   next: new THREE.Color('#f1efe8'),
@@ -24,25 +30,29 @@ const lineVert = /* glsl */ `
   }
 `
 
+// One shader for the core, the glow and the rails. uGlow > 0 makes it a soft
+// additive shell; uBoost scales how bright the lit part is.
 const lineFrag = /* glsl */ `
   uniform float uProgress;
   uniform float uTime;
   uniform float uGlow;
+  uniform float uBoost;
   uniform vec3 uLit;
   uniform vec3 uDim;
   varying vec2 vUv;
   varying vec3 vNormal;
   varying vec3 vView;
   void main() {
-    float lit = smoothstep(uProgress + 0.006, uProgress - 0.006, vUv.x);
-    vec3 col = mix(uDim, uLit, lit);
-    float p = fract(vUv.x * 9.0 - uTime * 0.22);
-    col += uLit * pow(p, 22.0) * 2.2 * lit;
-    float head = smoothstep(0.012, 0.0, abs(vUv.x - uProgress));
-    col += vec3(1.0, 0.85, 0.7) * head * 2.0;
+    float lit = smoothstep(uProgress + 0.004, uProgress - 0.004, vUv.x);
+    float ahead = smoothstep(uProgress, uProgress + 0.25, vUv.x);
+    vec3 col = mix(uDim * (1.0 - 0.6 * ahead), uLit * uBoost, lit);
+    float p = fract(vUv.x * 14.0 - uTime * 0.35);
+    col += uLit * pow(p, 30.0) * 3.0 * lit * uBoost;
+    float head = smoothstep(0.006, 0.0, abs(vUv.x - uProgress));
+    col += vec3(1.0, 0.62, 0.36) * head * 2.5 * uBoost;
     if (uGlow > 0.0) {
       float f = abs(dot(normalize(vNormal), normalize(vView)));
-      float a = pow(f, 3.0) * uGlow * (0.12 + 0.88 * lit) + head * 0.5 * uGlow;
+      float a = pow(f, 2.5) * uGlow * (0.04 + 0.96 * lit) + head * 0.6 * uGlow;
       gl_FragColor = vec4(col, a);
     } else {
       gl_FragColor = vec4(col, 1.0);
@@ -62,8 +72,8 @@ const starVert = /* glsl */ `
     vec3 p = position;
     p.y += sin(uTime * 0.3 + aRand * 40.0) * 0.25;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    gl_PointSize = (2.0 + aRand * 4.0) * uPixel * (14.0 / -mv.z);
-    vAlpha = 0.35 + 0.65 * (0.5 + 0.5 * sin(uTime * (0.6 + aRand) + aRand * 20.0));
+    gl_PointSize = (1.5 + aRand * 3.5) * uPixel * (14.0 / -mv.z);
+    vAlpha = 0.3 + 0.7 * (0.5 + 0.5 * sin(uTime * (0.6 + aRand) + aRand * 20.0));
     gl_Position = projectionMatrix * mv;
   }
 `
@@ -75,6 +85,53 @@ const starFrag = /* glsl */ `
     float d = length(gl_PointCoord - 0.5);
     float a = smoothstep(0.5, 0.0, d);
     gl_FragColor = vec4(vColor, a * vAlpha);
+  }
+`
+
+// Runway lights along both rails: a chase of light runs down the lit part.
+const lampVert = /* glsl */ `
+  attribute float aU;
+  uniform float uTime;
+  uniform float uProgress;
+  uniform float uPixel;
+  varying float vB;
+  void main() {
+    float lit = step(aU, uProgress);
+    float chase = pow(fract(aU * 60.0 - uTime * 1.4), 6.0);
+    float near = smoothstep(uProgress + 0.2, uProgress, aU);
+    vB = mix(0.12 * near, 0.35 + chase * 1.6, lit);
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = (3.0 + 4.0 * lit * chase) * uPixel * (10.0 / -mv.z);
+    gl_Position = projectionMatrix * mv;
+  }
+`
+
+const lampFrag = /* glsl */ `
+  uniform vec3 uColor;
+  varying float vB;
+  void main() {
+    float d = length(gl_PointCoord - 0.5);
+    float a = smoothstep(0.5, 0.05, d);
+    gl_FragColor = vec4(uColor * (0.6 + vB), a * vB);
+  }
+`
+
+// A beam of light standing up from each station, fading towards the sky.
+const beamVert = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`
+const beamFrag = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying vec2 vUv;
+  void main() {
+    float edge = 1.0 - abs(vUv.x - 0.5) * 2.0;
+    float a = pow(1.0 - vUv.y, 2.2) * pow(edge, 1.5) * uOpacity;
+    gl_FragColor = vec4(uColor, a);
   }
 `
 
@@ -94,6 +151,25 @@ function glowTexture() {
   return t
 }
 
+// A station name board, drawn once into a texture.
+function labelTexture(num, name, color) {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = 128
+  const g = c.getContext('2d')
+  g.font = '500 44px "IBM Plex Mono", ui-monospace, monospace'
+  g.textBaseline = 'middle'
+  g.fillStyle = `#${color.getHexString()}`
+  g.fillText(num, 8, 64)
+  g.font = '800 58px Syne, "Archivo", sans-serif'
+  g.fillStyle = '#f1efe8'
+  g.fillText(name.toUpperCase(), 110, 66)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+
 export function createWorld(canvas, { stations, reduced, small }) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -106,8 +182,10 @@ export function createWorld(canvas, { stations, reduced, small }) {
   renderer.setClearColor(0x08090c, 1)
 
   const scene = new THREE.Scene()
-  scene.fog = new THREE.FogExp2(0x08090c, 0.032)
-  const camera = new THREE.PerspectiveCamera(small ? 70 : 58, 1, 0.1, 220)
+  scene.fog = new THREE.FogExp2(0x08090c, 0.028)
+  const baseFov = small ? 70 : 56
+  const camera = new THREE.PerspectiveCamera(baseFov, 1, 0.1, 240)
+  scene.add(camera)
 
   // The path: one control point per station, plus a lead-in and a tail.
   const total = stations.length + 3
@@ -115,8 +193,8 @@ export function createWorld(canvas, { stations, reduced, small }) {
   for (let i = 0; i < total; i++) {
     pts.push(
       new THREE.Vector3(
-        Math.sin(i * 0.85) * 5.5,
-        Math.cos(i * 0.55) * 2.0 + Math.sin(i * 0.3) * 1.4,
+        Math.sin(i * 0.85) * 6,
+        Math.cos(i * 0.55) * 2.2 + Math.sin(i * 0.3) * 1.4,
         -i * 15
       )
     )
@@ -128,54 +206,83 @@ export function createWorld(canvas, { stations, reduced, small }) {
   const totalLen = lengths[lengths.length - 1]
   const tToU = (t) => lengths[Math.round(t * (lengths.length - 1))] / totalLen
 
-  // The line: a solid core and an additive glow around it.
+  const up = new THREE.Vector3(0, 1, 0)
+  const sideAt = (u) => new THREE.Vector3().crossVectors(curve.getTangentAt(u), up).normalize()
+
+  // Shared uniforms.
+  const uProgress = { value: 0 }
+  const uTime = { value: 0 }
+  const lineMat = (glow, boost, lit, dim, extra = {}) =>
+    new THREE.ShaderMaterial({
+      vertexShader: lineVert,
+      fragmentShader: lineFrag,
+      uniforms: {
+        uProgress,
+        uTime,
+        uGlow: { value: glow },
+        uBoost: { value: boost },
+        uLit: { value: new THREE.Color(lit) },
+        uDim: { value: new THREE.Color(dim) },
+      },
+      ...extra,
+    })
+  const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }
+
+  // The centre line: a hot core and a soft glow around it.
   const tubeSeg = small ? 900 : 1600
-  const uniforms = {
-    uProgress: { value: 0 },
-    uTime: { value: 0 },
-    uLit: { value: new THREE.Color('#ff5a1f') },
-    uDim: { value: new THREE.Color('#2a2d36') },
-  }
-  const coreMat = new THREE.ShaderMaterial({
-    vertexShader: lineVert,
-    fragmentShader: lineFrag,
-    uniforms: { ...uniforms, uGlow: { value: 0 } },
-  })
-  const glowMat = new THREE.ShaderMaterial({
-    vertexShader: lineVert,
-    fragmentShader: lineFrag,
-    uniforms: { ...uniforms, uGlow: { value: 1.0 } },
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  })
-  const core = new THREE.Mesh(new THREE.TubeGeometry(curve, tubeSeg, 0.05, 8, false), coreMat)
-  const glow = new THREE.Mesh(new THREE.TubeGeometry(curve, tubeSeg, 0.38, 12, false), glowMat)
+  const core = new THREE.Mesh(new THREE.TubeGeometry(curve, tubeSeg, 0.045, 8, false), lineMat(0, 1, '#ff5a1f', '#23262e'))
+  const glow = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, tubeSeg, small ? 0.34 : 0.26, 12, false),
+    lineMat(small ? 1.2 : 0.8, 1, '#ff5a1f', '#000000', additive)
+  )
   scene.add(core, glow)
 
-  // Railway sleepers along the track.
-  const sleeperCount = small ? 260 : 420
-  const sleepers = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1.1, 0.04, 0.12),
-    new THREE.MeshBasicMaterial({ color: 0x3a3e49, transparent: true, opacity: 0.7 }),
-    sleeperCount
-  )
-  const m = new THREE.Matrix4()
-  const q = new THREE.Quaternion()
-  const up = new THREE.Vector3(0, 1, 0)
-  for (let i = 0; i < sleeperCount; i++) {
-    const u = i / (sleeperCount - 1)
-    const p = curve.getPointAt(u)
-    const tan = curve.getTangentAt(u)
-    const look = new THREE.Matrix4().lookAt(new THREE.Vector3(), tan, up)
-    q.setFromRotationMatrix(look)
-    m.compose(p.clone().add(new THREE.Vector3(0, -0.12, 0)), q, new THREE.Vector3(1, 1, 1))
-    sleepers.setMatrixAt(i, m)
+  // Two thin rails either side, and runway lights along them.
+  const railGap = 0.62
+  const railCurve = (dir) => {
+    const rp = []
+    const n = total * 12
+    for (let i = 0; i <= n; i++) {
+      const u = i / n
+      rp.push(curve.getPointAt(u).add(sideAt(u).multiplyScalar(railGap * dir)).add(new THREE.Vector3(0, -0.08, 0)))
+    }
+    return new THREE.CatmullRomCurve3(rp)
   }
-  scene.add(sleepers)
+  const railMat = lineMat(0, 0.55, '#ff8a5c', '#2a2d36')
+  const rails = [railCurve(-1), railCurve(1)]
+  rails.forEach((rc) => scene.add(new THREE.Mesh(new THREE.TubeGeometry(rc, tubeSeg, 0.016, 5, false), railMat)))
 
-  // Stations.
+  const lampCount = small ? 260 : 460
+  const lPos = new Float32Array(lampCount * 2 * 3)
+  const lU = new Float32Array(lampCount * 2)
+  for (let i = 0; i < lampCount; i++) {
+    const u = i / (lampCount - 1)
+    rails.forEach((rc, r) => {
+      const p = rc.getPointAt(u)
+      const k = i * 2 + r
+      lPos[k * 3] = p.x
+      lPos[k * 3 + 1] = p.y + 0.03
+      lPos[k * 3 + 2] = p.z
+      lU[k] = u
+    })
+  }
+  const lampGeo = new THREE.BufferGeometry()
+  lampGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3))
+  lampGeo.setAttribute('aU', new THREE.BufferAttribute(lU, 1))
+  const lamps = new THREE.Points(
+    lampGeo,
+    new THREE.ShaderMaterial({
+      vertexShader: lampVert,
+      fragmentShader: lampFrag,
+      uniforms: { uProgress, uTime, uPixel: { value: dpr }, uColor: { value: new THREE.Color('#ff7a3d') } },
+      ...additive,
+    })
+  )
+  scene.add(lamps)
+
+  // Stations: a lit dot, a ring that faces you, a beam into the sky and a name board.
   const glowTex = glowTexture()
+  const labelTextures = []
   const stationObjs = stations.map((s, i) => {
     const t = (i + 1) / (total - 1)
     const u = tToU(t)
@@ -185,43 +292,65 @@ export function createWorld(canvas, { stations, reduced, small }) {
     let pos = onLine.clone()
     if (s.kind === 'branch') {
       // Hackathon builds sit on a spur off to the side.
-      const tan = curve.getTangentAt(u)
-      const side = new THREE.Vector3().crossVectors(tan, up).normalize()
       const dir = i % 2 ? 1 : -1
-      pos = onLine.clone().add(side.multiplyScalar(2.2 * dir)).add(new THREE.Vector3(0, 0.6, 0))
-      const spurGeo = new THREE.BufferGeometry().setFromPoints([onLine, pos])
-      scene.add(new THREE.Line(spurGeo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.6 })))
+      pos = onLine.clone().add(sideAt(u).multiplyScalar(2.6 * dir)).add(new THREE.Vector3(0, 0.5, 0))
+      const spur = new THREE.QuadraticBezierCurve3(onLine, onLine.clone().lerp(pos, 0.5).add(new THREE.Vector3(0, 0.6, 0)), pos)
+      scene.add(
+        new THREE.Mesh(
+          new THREE.TubeGeometry(spur, 24, 0.02, 5, false),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 })
+        )
+      )
     }
     group.position.copy(pos)
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 20), new THREE.MeshBasicMaterial({ color }))
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 20), new THREE.MeshBasicMaterial({ color }))
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.42, 0.48, 48),
+      new THREE.RingGeometry(0.4, 0.44, 64),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
     )
-    const halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: glowTex,
-        color,
-        transparent: true,
-        opacity: 0.35,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      })
+    const ring2 = new THREE.Mesh(
+      new THREE.RingGeometry(0.62, 0.635, 64),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, side: THREE.DoubleSide })
     )
-    halo.scale.setScalar(2.4)
-    group.add(dot, ring, halo)
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, opacity: 0.35, ...additive }))
+    halo.scale.setScalar(2.2)
+    const beamMat = new THREE.ShaderMaterial({
+      vertexShader: beamVert,
+      fragmentShader: beamFrag,
+      uniforms: { uColor: { value: color }, uOpacity: { value: 0.25 } },
+      side: THREE.DoubleSide,
+      ...additive,
+    })
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 18), beamMat)
+    beam.position.y = 9
+    const tex = labelTexture(String(i + 1).padStart(2, '0'), s.name, color)
+    labelTextures.push(tex)
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, fog: false }))
+    label.scale.set(5.6, 0.7, 1)
+    label.center.set(0, 0.5)
+    label.position.set(0.75, 0.75, 0)
+    group.add(beam, dot, ring, ring2, halo, label)
     scene.add(group)
-    return { group, ring, halo, u, arrived: false, pulse: 0 }
+    return { group, ring, ring2, halo, beam, label, dot, u, arrived: false, pulse: 0 }
   })
 
   // Station Zero: hidden until someone finds the flag.
   const zero = new THREE.Group()
   const zeroDot = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), new THREE.MeshBasicMaterial({ color: COLORS.zero, wireframe: true }))
-  const zeroHalo = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: glowTex, color: COLORS.zero, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })
-  )
+  const zeroHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: COLORS.zero, opacity: 0.8, ...additive }))
   zeroHalo.scale.setScalar(5)
-  zero.add(zeroDot, zeroHalo)
+  const zeroBeam = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 30),
+    new THREE.ShaderMaterial({
+      vertexShader: beamVert,
+      fragmentShader: beamFrag,
+      uniforms: { uColor: { value: COLORS.zero }, uOpacity: { value: 0.6 } },
+      side: THREE.DoubleSide,
+      ...additive,
+    })
+  )
+  zeroBeam.position.y = 15
+  zero.add(zeroBeam, zeroDot, zeroHalo)
   zero.scale.setScalar(0.0001)
   zero.visible = false
   scene.add(zero)
@@ -237,7 +366,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
   const white = new THREE.Color('#f1efe8')
   for (let i = 0; i < starCount; i++) {
     const p = curve.getPointAt(Math.random())
-    const r = 3 + Math.random() * 22
+    const r = 4 + Math.random() * 24
     const a = Math.random() * Math.PI * 2
     sPos[i * 3] = p.x + Math.cos(a) * r
     sPos[i * 3 + 1] = p.y + Math.sin(a) * r * 0.7
@@ -255,25 +384,63 @@ export function createWorld(canvas, { stations, reduced, small }) {
   const starMat = new THREE.ShaderMaterial({
     vertexShader: starVert,
     fragmentShader: starFrag,
-    uniforms: { uTime: uniforms.uTime, uPixel: { value: dpr } },
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    uniforms: { uTime, uPixel: { value: dpr } },
+    ...additive,
   })
   scene.add(new THREE.Points(starGeo, starMat))
 
-  // State driven from outside.
+  // Speed streaks that rush past the camera when you scroll fast.
+  const streakCount = reduced ? 0 : small ? 70 : 160
+  const stPos = new Float32Array(streakCount * 6)
+  const streaks = []
+  for (let i = 0; i < streakCount; i++) {
+    const a = Math.random() * Math.PI * 2
+    const r = 1.6 + Math.random() * 6
+    streaks.push({ x: Math.cos(a) * r, y: Math.sin(a) * r * 0.75, z: -2 - Math.random() * 60, s: 0.6 + Math.random() * 0.8 })
+  }
+  const streakGeo = new THREE.BufferGeometry()
+  streakGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3))
+  const streakMat = new THREE.LineBasicMaterial({ color: 0xffd2b8, opacity: 0, ...additive, fog: false })
+  const streakLines = new THREE.LineSegments(streakGeo, streakMat)
+  streakLines.frustumCulled = false
+  camera.add(streakLines)
+
+  // Glow: bloom on bigger screens; phones rely on the soft glow tube and halos.
+  let composer = null
+  let bloom = null
+  if (!small) {
+    composer = new EffectComposer(renderer)
+    composer.addPass(new RenderPass(scene, camera))
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.95, 0.55, 0.12)
+    composer.addPass(bloom)
+    composer.addPass(new OutputPass())
+  }
+
+  // Where the camera is along the ride: before the route, along it, after it.
+  const firstU = stationObjs[0].u - 0.022
+  const lastU = stationObjs[stationObjs.length - 1].u - 0.022
+  const startU = 0.004
+  const endU = Math.min(0.97, lastU + 0.08)
   let target = 0
   let current = 0
   const mouse = { x: 0, y: 0, sx: 0, sy: 0 }
-  const clock = new THREE.Clock()
+  let last = performance.now()
+  let elapsed = 0
   let raf = 0
   let running = true
+  let vel = 0
+  let roll = 0
+  let fov = baseFov
 
   const resize = () => {
     const w = window.innerWidth
     const h = window.innerHeight
     renderer.setSize(w, h, false)
+    if (composer) {
+      composer.setPixelRatio(dpr)
+      composer.setSize(w, h)
+      bloom.resolution.set(w * 0.5, h * 0.5)
+    }
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
@@ -281,30 +448,63 @@ export function createWorld(canvas, { stations, reduced, small }) {
 
   const camPos = new THREE.Vector3()
   const lookAt = new THREE.Vector3()
+  const tmp = new THREE.Vector3()
   const frame = () => {
     raf = requestAnimationFrame(frame)
     if (!running) return
-    const dt = Math.min(clock.getDelta(), 0.05)
-    const time = clock.elapsedTime
-    if (!reduced) uniforms.uTime.value = time
+    const now = performance.now()
+    const dt = Math.min((now - last) / 1000, 0.05)
+    last = now
+    elapsed += dt
+    const time = elapsed
+    if (!reduced) uTime.value = time
 
-    current += (target - current) * (reduced ? 1 : 1 - Math.pow(0.001, dt))
+    const prev = current
+    current += (target - current) * (reduced ? 1 : 1 - Math.pow(0.0015, dt))
+    const speed = dt > 0 ? Math.abs(current - prev) / dt : 0
+    vel += (Math.min(speed * 60, 1) - vel) * 0.12
     mouse.sx += (mouse.x - mouse.sx) * 0.05
     mouse.sy += (mouse.y - mouse.sy) * 0.05
 
-    // The camera rides just behind and above the head of the lit line.
-    const u = 0.004 + current * 0.95
-    const p = curve.getPointAt(Math.min(u, 1))
-    const tan = curve.getTangentAt(Math.min(u, 1))
-    camPos.copy(p).addScaledVector(tan, -4.2).add(new THREE.Vector3(mouse.sx * 1.2, 1.3 + mouse.sy * 0.7, 0))
+    // The camera rides just behind and above the head of the lit line, leaning into bends.
+    const u = Math.min(current, 0.985)
+    const p = curve.getPointAt(u)
+    const tan = curve.getTangentAt(u)
+    const tanAhead = curve.getTangentAt(Math.min(u + 0.03, 1))
+    camPos
+      .copy(p)
+      .addScaledVector(tan, -4.4)
+      .add(tmp.set(mouse.sx * 1.1, 1.35 + mouse.sy * 0.6 + (reduced ? 0 : Math.sin(time * 0.8) * 0.06), 0))
     camera.position.copy(camPos)
     lookAt.copy(curve.getPointAt(Math.min(u + 0.035, 1)))
     camera.lookAt(lookAt)
-    camera.rotateZ(-mouse.sx * 0.04)
-    uniforms.uProgress.value = u
+    const bend = (tanAhead.x - tan.x) * 2.2
+    roll += (bend - roll) * 0.06
+    camera.rotateZ(reduced ? 0 : -roll - mouse.sx * 0.04)
+    uProgress.value = u
+
+    // A little extra lens and streaks when moving fast.
+    const fovTarget = baseFov + (reduced ? 0 : vel * 14)
+    if (Math.abs(fovTarget - fov) > 0.01) {
+      fov += (fovTarget - fov) * 0.1
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+    if (streakCount) {
+      const rush = 8 + vel * 160
+      for (let i = 0; i < streakCount; i++) {
+        const s = streaks[i]
+        s.z += rush * s.s * dt
+        if (s.z > -1) s.z -= 62
+        const len = 0.05 + vel * 4 * s.s
+        stPos.set([s.x, s.y, s.z, s.x, s.y, s.z - len], i * 6)
+      }
+      streakGeo.attributes.position.needsUpdate = true
+      streakMat.opacity = Math.min(0.08 + vel * 0.9, 0.85)
+    }
 
     for (const s of stationObjs) {
-      const passed = u >= s.u - 0.003
+      const passed = u >= s.u - 0.024
       if (passed && !s.arrived) {
         s.arrived = true
         s.pulse = 1
@@ -313,10 +513,19 @@ export function createWorld(canvas, { stations, reduced, small }) {
       }
       s.pulse *= 0.95
       s.ring.lookAt(camera.position)
+      s.ring2.lookAt(camera.position)
+      s.beam.lookAt(tmp.set(camera.position.x, s.group.position.y + 9, camera.position.z))
+      const cycle = reduced ? 0 : (time * 0.5 + s.u * 7) % 1
+      const wob = reduced ? 0 : Math.sin(time * 2 + s.u * 30) * 0.04
       const base = s.arrived ? 1.15 : 0.85
-      s.ring.scale.setScalar(base + s.pulse * 1.6 + (reduced ? 0 : Math.sin(time * 2 + s.u * 30) * 0.04))
-      s.ring.material.opacity = s.arrived ? 0.9 : 0.35
-      s.halo.material.opacity = (s.arrived ? 0.55 : 0.18) + s.pulse * 0.6
+      s.ring.scale.setScalar(base + s.pulse * 1.8 + wob)
+      s.ring2.scale.setScalar(1 + s.pulse * 3 + cycle * 0.6)
+      s.ring2.material.opacity = (0.35 - cycle * 0.3) * (s.arrived ? 1 : 0.4)
+      s.ring.material.opacity = s.arrived ? 0.95 : 0.35
+      s.halo.material.opacity = (s.arrived ? 0.5 : 0.16) + s.pulse * 0.6
+      s.beam.material.uniforms.uOpacity.value = (s.arrived ? 0.32 : 0.12) + s.pulse * 0.6
+      const dist = camera.position.distanceTo(s.group.position)
+      s.label.material.opacity = THREE.MathUtils.clamp((34 - dist) / 14, 0, 1) * (dist < 2.5 ? 0 : 0.95)
     }
 
     if (zero.visible) {
@@ -325,32 +534,44 @@ export function createWorld(canvas, { stations, reduced, small }) {
       zero.scale.setScalar(e)
       zeroDot.rotation.x += dt * 0.6
       zeroDot.rotation.y += dt * 0.9
+      zeroBeam.lookAt(tmp.set(camera.position.x, zero.position.y + 15, camera.position.z))
     }
 
-    renderer.render(scene, camera)
+    if (composer) composer.render()
+    else renderer.render(scene, camera)
   }
   raf = requestAnimationFrame(frame)
 
   const onVis = () => {
     running = !document.hidden
-    clock.getDelta()
+    last = performance.now()
   }
   document.addEventListener('visibilitychange', onVis)
   window.addEventListener('resize', resize)
 
+  const clamp01 = (v) => Math.min(1, Math.max(0, v))
+
   return {
+    // Fallback: a single 0..1 value for the whole page.
     setProgress(p) {
-      target = Math.min(1, Math.max(0, p))
+      target = startU + clamp01(p) * (endU - startU)
+    },
+    // phase is 'pre' (intro, above the route), 'route' (the stations) or 'post'.
+    setRide(phase, f) {
+      f = clamp01(f)
+      if (phase === 'pre') target = startU + f * (firstU - startU)
+      else if (phase === 'route') target = firstU + f * (lastU - firstU)
+      else target = lastU + f * (endU - lastU)
     },
     setMouse(x, y) {
       mouse.x = x
       mouse.y = y
     },
     revealZero() {
-      // Appear just ahead of wherever the camera is now.
-      const u = Math.min(0.004 + current * 0.95 + 0.03, 1)
+      // Appear just ahead of wherever the camera is now, off to the side.
+      const u = Math.min(current + 0.03, 1)
       const p = curve.getPointAt(u)
-      zero.position.copy(p).add(new THREE.Vector3(0, 1.6, 0))
+      zero.position.copy(p).add(sideAt(u).multiplyScalar(1.8)).add(new THREE.Vector3(0, 1.4, 0))
       zero.visible = true
       zeroGrow = 0
     },
@@ -363,6 +584,8 @@ export function createWorld(canvas, { stations, reduced, small }) {
         if (o.material) [].concat(o.material).forEach((mm) => mm.dispose())
       })
       glowTex.dispose()
+      labelTextures.forEach((t) => t.dispose())
+      composer?.dispose()
       renderer.dispose()
     },
   }
