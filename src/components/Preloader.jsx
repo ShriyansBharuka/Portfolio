@@ -55,7 +55,7 @@ export default function Preloader({ onDone }) {
           <span>Boarding</span>
           <span>VJTI Mumbai</span>
         </div>
-        <div className="pl-name font-display text-[13vw] font-extrabold uppercase leading-[0.85] tracking-tight sm:text-[9vw]">
+        <div className="pl-name font-display text-[10.5vw] font-extrabold uppercase leading-[0.85] tracking-tight sm:text-[9vw]">
           <Chars text="Shriyans" />
           <br />
           <Chars text="Bharuka" className="text-ember" />

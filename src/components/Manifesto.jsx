@@ -29,7 +29,7 @@ export default function Manifesto() {
   return (
     <section id="idea" ref={root} className="relative px-4 py-[22vh] sm:px-8">
       <p className="m-label mb-8 font-mono text-xs uppercase tracking-[0.2em] text-ember">01 / The idea</p>
-      <p className="m-text max-w-[22ch] font-display text-[9vw] font-bold leading-[1.02] tracking-[-0.02em] sm:max-w-[24ch] sm:text-[5.4vw]">
+      <p className="m-text max-w-[22ch] font-display text-[7.4vw] font-bold leading-[1.02] tracking-[-0.02em] sm:max-w-[24ch] sm:text-[5.4vw]">
         <Words text={TEXT} />
       </p>
     </section>

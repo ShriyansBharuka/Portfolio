@@ -45,7 +45,7 @@ function Panel({ s, i }) {
             </span>
             <span className="text-chalk-mute">{s.when}</span>
           </div>
-          <h3 className="mt-6 font-display text-[11vw] font-extrabold uppercase leading-[0.9] tracking-[-0.02em] md:text-[clamp(2.8rem,5.2vw,5.6rem)]">
+          <h3 className="mt-6 break-words font-display text-[7.6vw] font-extrabold uppercase leading-[0.95] tracking-[-0.02em] md:text-[clamp(2.4rem,4.6vw,5rem)]">
             <span className="mask">
               <span className="p-title block">{s.name}</span>
             </span>

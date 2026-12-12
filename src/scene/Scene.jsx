@@ -15,9 +15,11 @@ function webglOk() {
 export default function Scene() {
   const canvasRef = useRef(null)
   const [failed, setFailed] = useState(false)
+  const [why, setWhy] = useState('')
 
   useEffect(() => {
     if (!webglOk()) {
+      setWhy('no webgl')
       setFailed(true)
       return
     }
@@ -32,7 +34,9 @@ export default function Scene() {
           reduced: reducedMotion(),
           small: isSmallScreen(),
         })
-      } catch {
+      } catch (err) {
+        console.error(err)
+        setWhy(String(err && err.message))
         setFailed(true)
         return
       }
@@ -59,6 +63,10 @@ export default function Scene() {
   }, [])
 
   return (
+    <>
+    {why && typeof location !== 'undefined' && location.search.includes('debug') && (
+      <p className="fixed left-2 top-24 z-[95] bg-night p-2 font-mono text-xs text-ember">Scene problem: {why}</p>
+    )}
     <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
       {failed ? (
         <div className="h-full w-full bg-[radial-gradient(ellipse_at_30%_20%,#2a1208_0%,#08090c_55%)]" />
@@ -68,5 +76,6 @@ export default function Scene() {
       {/* darken the edges so text on top stays readable */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_35%,rgba(8,9,12,0.75)_100%)]" />
     </div>
+    </>
   )
 }

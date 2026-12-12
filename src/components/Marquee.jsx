@@ -53,7 +53,7 @@ export default function Marquee() {
                 {[...row.items, ...row.items].map((w, j) => (
                   <span key={j} className="flex items-center">
                     <span
-                      className={`px-5 font-display text-[12vw] font-extrabold uppercase leading-none sm:text-[7vw] ${
+                      className={`px-5 font-display text-[10vw] font-extrabold uppercase leading-none sm:text-[6vw] ${
                         row.outline ? 'outline-text' : 'text-chalk'
                       }`}
                     >

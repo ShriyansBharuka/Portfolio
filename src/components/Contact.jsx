@@ -48,8 +48,8 @@ export default function Contact() {
       <div className="relative flex min-h-[100svh] flex-col justify-center px-4 py-24 sm:px-8">
         <p className="font-mono text-xs uppercase tracking-[0.2em]">05 / Next stop</p>
         <h2 className="c-big mt-6 font-display font-extrabold uppercase leading-[0.85] tracking-[-0.03em]">
-          <Chars text="Get on" className="block text-[19vw] sm:text-[13vw]" />
-          <Chars text="board." className="block text-[19vw] sm:ml-[14vw] sm:text-[13vw]" />
+          <Chars text="Get on" className="block text-[14vw] sm:text-[12vw]" />
+          <Chars text="board." className="block text-[14vw] sm:ml-[12vw] sm:text-[12vw]" />
         </h2>
         <p className="mt-8 max-w-[40ch] text-lg font-medium sm:text-xl">{contact.openTo}</p>
         <div className="mt-10 flex flex-wrap items-center gap-4">

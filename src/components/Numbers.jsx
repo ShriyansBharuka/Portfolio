@@ -43,7 +43,7 @@ export default function Numbers() {
         {NUMBERS.map((x) => (
           <div key={x.label} className="num-item">
             <div
-              className="num-val font-display text-[22vw] font-extrabold leading-none tracking-[-0.04em] tabular-nums sm:text-[10vw]"
+              className="num-val font-display text-[16vw] font-extrabold leading-none tracking-[-0.04em] tabular-nums sm:text-[7.5vw]"
               data-n={x.n}
               data-dec={x.dec}
               data-suffix={x.suffix}
