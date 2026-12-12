@@ -280,6 +280,14 @@ export function createWorld(canvas, { stations, reduced, small }) {
   )
   scene.add(lamps)
 
+  // A soft lamp on the front of the lit line, so it glows even without bloom.
+  const headTex = glowTexture()
+  const head = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: headTex, color: new THREE.Color('#ff8a4c'), opacity: 0.9, ...additive })
+  )
+  head.scale.setScalar(small ? 2.6 : 2.2)
+  scene.add(head)
+
   // Stations: a lit dot, a ring that faces you, a beam into the sky and a name board.
   const glowTex = glowTexture()
   const labelTextures = []
@@ -485,6 +493,8 @@ export function createWorld(canvas, { stations, reduced, small }) {
     roll += (bend - roll) * 0.06
     camera.rotateZ(reduced ? 0 : -roll - mouse.sx * 0.04)
     uProgress.value = u
+    head.position.copy(curve.getPointAt(Math.min(u + 0.0005, 1)))
+    head.material.opacity = (composer ? 0.55 : 0.95) * (reduced ? 1 : 0.9 + Math.sin(time * 3) * 0.1)
 
     // A little extra lens and streaks when moving fast.
     const fovTarget = baseFov + (reduced ? 0 : vel * 14)
@@ -545,15 +555,15 @@ export function createWorld(canvas, { stations, reduced, small }) {
     else renderer.render(scene, camera)
 
     // Slow machine? Step quality down rather than stutter: first the bloom, then sharpness.
-    if (quality > 0 && elapsed > 1.5) {
+    if (quality > 0 && elapsed > 3) {
       slowSum += dt
       slowN++
-      if (slowN === 90) {
-        if (slowSum / slowN > 0.021) {
+      if (slowN === 120) {
+        if (slowSum / slowN > 0.022) {
           if (composer) {
             composer.dispose()
             composer = null
-            glow.material.uniforms.uGlow.value = 1.15
+            glow.material.uniforms.uGlow.value = 1.3
           } else renderer.setPixelRatio(1)
           quality--
           resize()
@@ -607,6 +617,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
         if (o.material) [].concat(o.material).forEach((mm) => mm.dispose())
       })
       glowTex.dispose()
+      headTex.dispose()
       labelTextures.forEach((t) => t.dispose())
       composer?.dispose()
       renderer.dispose()
