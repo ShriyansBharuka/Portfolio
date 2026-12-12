@@ -4,17 +4,16 @@ export default {
   theme: {
     extend: {
       fontFamily: {
+        display: ["'Syne'", "'Archivo'", 'system-ui', 'sans-serif'],
         sans: ["'Archivo'", 'system-ui', 'sans-serif'],
         mono: ["'IBM Plex Mono'", 'ui-monospace', 'monospace'],
       },
       colors: {
-        paper: '#f4f2ec',
-        card: '#ffffff',
-        ink: { DEFAULT: '#16181d', soft: '#2b2e35', muted: '#4a4d55' },
-        rule: '#d8d4c9',
-        line: { DEFAULT: '#c2410c', soft: '#f6c9b3' },
-        branch: '#2563a8',
-        origin: '#8a8f98',
+        night: { DEFAULT: '#08090c', 2: '#101217', 3: '#181b22' },
+        chalk: { DEFAULT: '#f1efe8', dim: '#b9b8b2', mute: '#7d808a' },
+        ember: { DEFAULT: '#ff5a1f', soft: '#ff8a5c' },
+        branch: '#5b97ff',
+        origin: '#9aa0aa',
       },
     },
   },
