@@ -25,3 +25,11 @@ a, button, input { -webkit-tap-highlight-color: transparent; }
   .train-ride { animation: none; left: 100%; }
   .station-dot { transition: none; }
 }
+
+/* The mini map scrolls sideways by swipe; hide the bar so it doesn't look like a form control. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

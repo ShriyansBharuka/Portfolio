@@ -6,6 +6,9 @@ export default function Route({ onActiveChange }) {
   const routeRef = useRef(null)
   const fillRef = useRef(null)
   const trainRef = useRef(null)
+  const activeRef = useRef(undefined)
+  const onActiveRef = useRef(onActiveChange)
+  onActiveRef.current = onActiveChange
 
   // The line fills in, and a train rides down it, as you scroll.
   useEffect(() => {
@@ -19,6 +22,20 @@ export default function Route({ onActiveChange }) {
       const p = Math.min(1, Math.max(0, (mid - rect.top) / rect.height))
       if (fillRef.current) fillRef.current.style.transform = `scaleY(${p})`
       if (trainRef.current) trainRef.current.style.top = `${p * 100}%`
+
+      // Which station is the train at? The last one whose top has passed the middle
+      // of the screen, or none once the whole route has scrolled past.
+      let at = null
+      if (rect.top < mid && rect.bottom > mid) {
+        for (const st of el.querySelectorAll('.station')) {
+          if (st.getBoundingClientRect().top < mid) at = st.dataset.name
+          else break
+        }
+      }
+      if (at !== activeRef.current) {
+        activeRef.current = at
+        onActiveRef.current(at)
+      }
     }
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update)
@@ -33,7 +50,7 @@ export default function Route({ onActiveChange }) {
     }
   }, [])
 
-  // Stations "arrive" as they come into view, and the header says where you are.
+  // Stations "arrive" (light up) as they come into view.
   useEffect(() => {
     const els = routeRef.current?.querySelectorAll('.station') ?? []
     const arrive = new IntersectionObserver(
@@ -46,30 +63,13 @@ export default function Route({ onActiveChange }) {
         }),
       { threshold: 0.35 }
     )
-    const here = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          if (e.isIntersecting) onActiveChange(e.target.dataset.name)
-        }),
-      { rootMargin: '-45% 0px -50% 0px' }
-    )
     els.forEach((el) => {
       arrive.observe(el)
-      here.observe(el)
     })
-    const leave = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) onActiveChange(null)
-      },
-      { rootMargin: '0px 0px -50% 0px' }
-    )
-    if (routeRef.current) leave.observe(routeRef.current)
     return () => {
       arrive.disconnect()
-      here.disconnect()
-      leave.disconnect()
     }
-  }, [onActiveChange])
+  }, [])
 
   return (
     <section id="route" aria-label="Stations, oldest first" className="relative pb-6 pt-10">

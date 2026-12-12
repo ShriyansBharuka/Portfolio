@@ -9,7 +9,7 @@ const ring = {
 
 export default function MiniMap() {
   return (
-    <nav aria-label="Route map, jump to a stop" className="-mx-5 mt-12 overflow-x-auto px-5 pb-3 sm:-mx-6 sm:px-6">
+    <nav aria-label="Route map, jump to a stop" className="no-scrollbar -mx-5 mt-12 overflow-x-auto px-5 pb-3 sm:-mx-6 sm:px-6">
       <div className="relative" style={{ minWidth: `${stations.length * 84}px` }}>
         {/* the line itself */}
         <div className="absolute left-[42px] right-[42px] top-[46px] h-2 rounded bg-line" aria-hidden="true" />
