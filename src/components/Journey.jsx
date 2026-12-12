@@ -193,6 +193,7 @@ export default function Journey() {
         const slide = gsap.to(track.current, {
           x: () => -dist(),
           ease: 'none',
+          onUpdate: () => pickActive(),
           scrollTrigger: {
             trigger: root.current,
             pin: true,
