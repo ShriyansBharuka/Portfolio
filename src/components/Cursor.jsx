@@ -15,9 +15,19 @@ export default function Cursor() {
     const dy = gsap.quickTo(dot.current, 'y', { duration: 0.08 })
     const rx = gsap.quickTo(ring.current, 'x', { duration: 0.45, ease: 'power3' })
     const ry = gsap.quickTo(ring.current, 'y', { duration: 0.45, ease: 'power3' })
-    gsap.set([dot.current, ring.current], { opacity: 1 })
+    // Stay hidden until the mouse first moves, so nothing sits in the top corner.
+    let shown = false
+    const show = (on) => {
+      if (shown === on) return
+      shown = on
+      gsap.to([dot.current, ring.current], { opacity: on ? 1 : 0, duration: 0.25 })
+    }
 
     const move = (e) => {
+      if (!shown) {
+        gsap.set([dot.current, ring.current], { x: e.clientX, y: e.clientY })
+        show(true)
+      }
       dx(e.clientX)
       dy(e.clientY)
       rx(e.clientX)
@@ -56,7 +66,9 @@ export default function Cursor() {
       el.addEventListener('pointerleave', magLeave)
     })
 
+    const leave = (e) => !e.relatedTarget && show(false)
     window.addEventListener('pointermove', move)
+    document.addEventListener('pointerout', leave)
     document.addEventListener('pointerover', over)
     document.addEventListener('pointerout', out)
     window.addEventListener('pointerdown', down)
@@ -64,6 +76,7 @@ export default function Cursor() {
     return () => {
       document.documentElement.classList.remove('has-cursor')
       window.removeEventListener('pointermove', move)
+      document.removeEventListener('pointerout', leave)
       document.removeEventListener('pointerover', over)
       document.removeEventListener('pointerout', out)
       window.removeEventListener('pointerdown', down)

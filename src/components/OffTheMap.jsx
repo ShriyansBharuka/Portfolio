@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { onBoard } from '../data/route'
-import { gsap, emit, reducedMotion } from '../lib/motion'
+import { gsap, ScrollTrigger, emit, reducedMotion } from '../lib/motion'
 
 // SHA-256 of the flag, so the answer itself isn't sitting in the JavaScript.
 const FLAG_HASH = '60cccfc725d541cdfa43f2c1d0f070fdf32a98355ac9a03d15f13c6d8b1b67fd'
@@ -35,6 +35,11 @@ export default function OffTheMap() {
     }, root)
     return () => ctx.revert()
   }, [])
+
+  // The card changes height when the flag is found, so re-measure everything below it.
+  useEffect(() => {
+    if (state === 'found') requestAnimationFrame(() => ScrollTrigger.refresh())
+  }, [state])
 
   const check = async (e) => {
     e.preventDefault()

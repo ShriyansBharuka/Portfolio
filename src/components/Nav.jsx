@@ -44,7 +44,7 @@ export default function Nav() {
         >
           SB
         </a>
-        <div className="flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-night/60 px-4 py-2 backdrop-blur-md">
+        <div className="flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-night/85 px-4 py-2 backdrop-blur-md">
           <span className="relative flex h-2 w-2 shrink-0">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ember opacity-60 motion-reduce:animate-none" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-ember" />
@@ -60,7 +60,7 @@ export default function Nav() {
           href="#contact"
           onClick={(e) => go(e, '#contact')}
           data-magnetic
-          className="hidden rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold transition-colors duration-500 hover:border-ember hover:text-ember sm:inline-block [.on-ember_&]:border-night [.on-ember_&]:bg-night [.on-ember_&]:text-chalk"
+          className="hidden rounded-full border border-white/20 bg-night/85 px-5 py-2.5 backdrop-blur-md text-sm font-semibold transition-colors duration-500 hover:border-ember hover:text-ember sm:inline-block [.on-ember_&]:border-night [.on-ember_&]:bg-night [.on-ember_&]:text-chalk"
         >
           Get on board
         </a>

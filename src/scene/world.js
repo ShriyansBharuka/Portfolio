@@ -365,7 +365,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
       )
     }
     group.position.copy(pos)
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 20), new THREE.MeshBasicMaterial({ color }))
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 20), new THREE.MeshBasicMaterial({ color, transparent: true }))
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.4, 0.44, 64),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
@@ -528,6 +528,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
   const lastU = stationObjs[stationObjs.length - 1].u - 0.022
   const startU = 0.004
   const endU = Math.min(0.97, lastU + 0.08)
+  const spacing = (lastU - firstU) / Math.max(1, stationObjs.length - 1)
   let target = 0
   let current = 0
   const mouse = { x: 0, y: 0, sx: 0, sy: 0 }
@@ -624,6 +625,8 @@ export function createWorld(canvas, { stations, reduced, small }) {
     nebulaMat.uniforms.uShift.value = u * 6
     nebulaMat.uniforms.uLook.value.set(mouse.sx * 0.06 - roll * 0.4, mouse.sy * 0.04)
     const labelGate = THREE.MathUtils.smoothstep(current, firstU - 0.012, firstU - 0.002)
+    // Past the last card the stations bow out, so nothing sits behind the text below.
+    const stay = 1 - THREE.MathUtils.smoothstep(current, lastU + 0.004, lastU + 0.03)
 
     for (const s of stationObjs) {
       const passed = u >= s.u - 0.024
@@ -642,13 +645,18 @@ export function createWorld(canvas, { stations, reduced, small }) {
       const base = s.arrived ? 1.15 : 0.85
       s.ring.scale.setScalar(base + s.pulse * 1.8 + wob)
       s.ring2.scale.setScalar(1 + s.pulse * 3 + cycle * 0.6)
-      s.ring2.material.opacity = (0.35 - cycle * 0.3) * (s.arrived ? 1 : 0.4)
-      s.ring.material.opacity = s.arrived ? 0.95 : 0.35
-      s.halo.material.opacity = (s.arrived ? 0.5 : 0.16) + s.pulse * 0.6
-      s.beam.material.uniforms.uOpacity.value = (s.arrived ? 0.32 : 0.12) + s.pulse * 0.6
+      s.group.visible = stay > 0.005
+      s.ring2.material.opacity = (0.35 - cycle * 0.3) * (s.arrived ? 1 : 0.4) * stay
+      s.ring.material.opacity = (s.arrived ? 0.95 : 0.35) * stay
+      s.halo.material.opacity = ((s.arrived ? 0.5 : 0.16) + s.pulse * 0.6) * stay
+      s.beam.material.uniforms.uOpacity.value = ((s.arrived ? 0.32 : 0.12) + s.pulse * 0.6) * stay
+      s.dot.material.opacity = stay
       const dist = camera.position.distanceTo(s.group.position)
+      // The card on screen already shows this station's name, so its board steps aside
+      // rather than showing through the glass. Stations further ahead keep theirs.
+      const ahead = THREE.MathUtils.smoothstep(Math.abs(s.u - 0.022 - current), spacing * 0.35, spacing * 0.75)
       s.label.material.opacity =
-        THREE.MathUtils.clamp((34 - dist) / 14, 0, 1) * THREE.MathUtils.clamp((dist - 5) / 4, 0, 1) * 0.9 * labelGate
+        THREE.MathUtils.clamp((34 - dist) / 14, 0, 1) * THREE.MathUtils.clamp((dist - 5) / 4, 0, 1) * 0.9 * labelGate * ahead * stay
     }
 
     if (zero.visible) {

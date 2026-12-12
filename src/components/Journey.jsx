@@ -114,6 +114,26 @@ export default function Journey() {
       emit('line:bounds', window.__lineBounds)
     }
     let removeScroll = () => {}
+    // On narrow screens a long one-word name (like Aurangabad) can be wider than the card.
+    // Shrink just that title until its longest word fits.
+    const measure = document.createElement('canvas').getContext('2d')
+    const fitTitles = () => {
+      root.current?.querySelectorAll('.p-card h3').forEach((h) => {
+        h.style.fontSize = ''
+        const cs = getComputedStyle(h)
+        const card = h.closest('.p-card')
+        const ccs = getComputedStyle(card)
+        const avail = card.clientWidth - parseFloat(ccs.paddingLeft) - parseFloat(ccs.paddingRight)
+        const size = parseFloat(cs.fontSize)
+        measure.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`
+        if ('letterSpacing' in measure) measure.letterSpacing = cs.letterSpacing
+        const widest = Math.max(...h.textContent.toUpperCase().split(/\s+/).map((w) => measure.measureText(w).width))
+        if (avail > 0 && widest > avail) h.style.fontSize = `${Math.floor(size * (avail / widest) * 0.96)}px`
+      })
+    }
+    fitTitles()
+    document.fonts?.ready.then(fitTitles)
+    ScrollTrigger.addEventListener('refreshInit', fitTitles)
     const ctx = gsap.context(() => {
       const panels = gsap.utils.toArray('.panel')
       const countUp = (panel) => {
@@ -305,6 +325,7 @@ export default function Journey() {
     }, root)
     return () => {
       removeScroll()
+      ScrollTrigger.removeEventListener('refreshInit', fitTitles)
       ctx.revert()
     }
   }, [])
