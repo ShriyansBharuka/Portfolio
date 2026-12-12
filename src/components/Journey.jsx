@@ -257,7 +257,7 @@ export default function Journey() {
   return (
     <section id="route" ref={root} aria-label="The route, oldest stop first" className="relative md:h-screen md:overflow-hidden">
       {/* route rail with a moving train */}
-      <div className="sticky top-0 z-20 bg-gradient-to-b from-night via-night/85 to-transparent px-4 pb-6 pt-20 sm:px-8 md:absolute md:bg-none md:inset-x-0 md:top-0 md:pt-24">
+      <div className="sticky top-0 z-20 border-b border-white/5 bg-night/90 px-4 pb-4 pt-[4.75rem] backdrop-blur-md sm:px-8 md:absolute md:inset-x-0 md:top-0 md:border-0 md:bg-transparent md:pb-6 md:pt-24 md:backdrop-blur-none">
         <div className="flex items-end justify-between gap-4">
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-ember">02 / The route</p>
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-chalk-mute">{stops} stops so far</p>
