@@ -47,12 +47,12 @@ const lineFrag = /* glsl */ `
     float ahead = smoothstep(uProgress, uProgress + 0.25, vUv.x);
     vec3 col = mix(uDim * (1.0 - 0.6 * ahead), uLit * uBoost, lit);
     float p = fract(vUv.x * 14.0 - uTime * 0.35);
-    col += uLit * pow(p, 30.0) * 3.0 * lit * uBoost;
-    float head = smoothstep(0.006, 0.0, abs(vUv.x - uProgress));
-    col += vec3(1.0, 0.62, 0.36) * head * 2.5 * uBoost;
+    col += uLit * pow(p, 30.0) * 2.0 * lit * uBoost;
+    float head = smoothstep(0.004, 0.0, abs(vUv.x - uProgress));
+    col += vec3(1.0, 0.62, 0.36) * head * 1.1 * uBoost;
     if (uGlow > 0.0) {
       float f = abs(dot(normalize(vNormal), normalize(vView)));
-      float a = pow(f, 2.5) * uGlow * (0.04 + 0.96 * lit) + head * 0.6 * uGlow;
+      float a = pow(f, 2.5) * uGlow * (0.03 + 0.97 * lit) + head * 0.2 * uGlow;
       gl_FragColor = vec4(col, a);
     } else {
       gl_FragColor = vec4(col, 1.0);
@@ -248,7 +248,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
     }
     return new THREE.CatmullRomCurve3(rp)
   }
-  const railMat = lineMat(0, 0.55, '#ff8a5c', '#2a2d36')
+  const railMat = lineMat(0, 0.4, '#ff8a5c', '#2a2d36')
   const rails = [railCurve(-1), railCurve(1)]
   rails.forEach((rc) => scene.add(new THREE.Mesh(new THREE.TubeGeometry(rc, tubeSeg, 0.016, 5, false), railMat)))
 
@@ -411,7 +411,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
   if (!small) {
     composer = new EffectComposer(renderer)
     composer.addPass(new RenderPass(scene, camera))
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.95, 0.55, 0.12)
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.8, 0.45, 0.28)
     composer.addPass(bloom)
     composer.addPass(new OutputPass())
   }
@@ -431,15 +431,18 @@ export function createWorld(canvas, { stations, reduced, small }) {
   let vel = 0
   let roll = 0
   let fov = baseFov
+  let quality = 2
+  let slowSum = 0
+  let slowN = 0
 
   const resize = () => {
     const w = window.innerWidth
     const h = window.innerHeight
     renderer.setSize(w, h, false)
     if (composer) {
-      composer.setPixelRatio(dpr)
+      composer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1))
       composer.setSize(w, h)
-      bloom.resolution.set(w * 0.5, h * 0.5)
+      bloom.resolution.set(w * 0.35, h * 0.35)
     }
     camera.aspect = w / h
     camera.updateProjectionMatrix()
@@ -525,7 +528,8 @@ export function createWorld(canvas, { stations, reduced, small }) {
       s.halo.material.opacity = (s.arrived ? 0.5 : 0.16) + s.pulse * 0.6
       s.beam.material.uniforms.uOpacity.value = (s.arrived ? 0.32 : 0.12) + s.pulse * 0.6
       const dist = camera.position.distanceTo(s.group.position)
-      s.label.material.opacity = THREE.MathUtils.clamp((34 - dist) / 14, 0, 1) * (dist < 2.5 ? 0 : 0.95)
+      s.label.material.opacity =
+        THREE.MathUtils.clamp((34 - dist) / 14, 0, 1) * THREE.MathUtils.clamp((dist - 5) / 4, 0, 1) * 0.9
     }
 
     if (zero.visible) {
@@ -539,6 +543,25 @@ export function createWorld(canvas, { stations, reduced, small }) {
 
     if (composer) composer.render()
     else renderer.render(scene, camera)
+
+    // Slow machine? Step quality down rather than stutter: first the bloom, then sharpness.
+    if (quality > 0 && elapsed > 1.5) {
+      slowSum += dt
+      slowN++
+      if (slowN === 90) {
+        if (slowSum / slowN > 0.021) {
+          if (composer) {
+            composer.dispose()
+            composer = null
+            glow.material.uniforms.uGlow.value = 1.15
+          } else renderer.setPixelRatio(1)
+          quality--
+          resize()
+        } else quality = 0
+        slowSum = 0
+        slowN = 0
+      }
+    }
   }
   raf = requestAnimationFrame(frame)
 

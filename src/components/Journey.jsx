@@ -35,7 +35,7 @@ function Panel({ s, i }) {
           {String(i + 1).padStart(2, "0")}
         </span>
         <div
-          className={`p-card relative overflow-hidden rounded-[28px] border ${k.border} bg-night-2/50 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_30px_80px_-30px_rgba(0,0,0,0.8)] backdrop-blur-md [transform-style:preserve-3d] sm:p-10`}
+          className={`p-card relative overflow-hidden rounded-[28px] border ${k.border} bg-night-2/60 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_30px_80px_-30px_rgba(0,0,0,0.8)] backdrop-blur-sm [transform-style:preserve-3d] sm:p-10`}
         >
           <div className="p-glare pointer-events-none absolute inset-0 opacity-0 [background:radial-gradient(600px_circle_at_var(--gx,50%)_var(--gy,50%),rgba(255,255,255,0.09),transparent_40%)]" />
           <div className="p-in flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.18em]">
