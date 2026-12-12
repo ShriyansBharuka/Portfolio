@@ -1,8 +1,4 @@
 import * as THREE from 'three'
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 
 // The 3D scene behind the page: the route as a neon track through the dark, with
 // every project as a lit station. Scrolling rides the camera down the track, and
@@ -72,8 +68,10 @@ const starVert = /* glsl */ `
     vec3 p = position;
     p.y += sin(uTime * 0.3 + aRand * 40.0) * 0.25;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    gl_PointSize = (1.5 + aRand * 3.5) * uPixel * (14.0 / -mv.z);
-    vAlpha = 0.3 + 0.7 * (0.5 + 0.5 * sin(uTime * (0.6 + aRand) + aRand * 20.0));
+    float d = -mv.z;
+    gl_PointSize = min((1.2 + aRand * 2.8) * uPixel * (14.0 / d), 5.0 * uPixel);
+    float tw = 0.5 + 0.5 * sin(uTime * (0.6 + aRand * 1.4) + aRand * 20.0);
+    vAlpha = (0.35 + 0.65 * tw) * smoothstep(1.5, 5.0, d) * (1.0 - smoothstep(60.0, 110.0, d));
     gl_Position = projectionMatrix * mv;
   }
 `
@@ -85,6 +83,62 @@ const starFrag = /* glsl */ `
     float d = length(gl_PointCoord - 0.5);
     float a = smoothstep(0.5, 0.0, d);
     gl_FragColor = vec4(vColor, a * vAlpha);
+  }
+`
+
+// Far sky: a sphere of stars that travels with the camera, so it reads as infinitely far.
+const skyVert = /* glsl */ `
+  attribute float aRand;
+  attribute vec3 aColor;
+  uniform float uTime;
+  uniform float uPixel;
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main() {
+    vColor = aColor;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = (0.8 + pow(aRand, 6.0) * 2.6) * uPixel;
+    vAlpha = (0.25 + 0.75 * pow(aRand, 2.0)) * (0.65 + 0.35 * sin(uTime * (0.4 + aRand * 1.7) + aRand * 50.0));
+    gl_Position = projectionMatrix * mv;
+  }
+`
+
+// A faint nebula behind everything: two layers of soft noise, ember and deep blue,
+// that drift as you travel. Kept very dark so the page stays near-black.
+const nebulaVert = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`
+const nebulaFrag = /* glsl */ `
+  uniform float uTime;
+  uniform float uShift;
+  uniform vec2 uAspect;
+  uniform vec2 uLook;
+  varying vec2 vUv;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+  }
+  float fbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+    return v;
+  }
+  void main() {
+    vec2 p = (vUv - 0.5) * uAspect * 1.4 + uLook + vec2(uShift * 0.9, uShift * 0.25);
+    float n = fbm(p * 1.1 + vec2(uTime * 0.006, 0.0));
+    float m = fbm(p * 2.2 + n * 1.6 - vec2(0.0, uTime * 0.004));
+    float warm = pow(smoothstep(0.45, 0.95, m), 2.0);
+    float cool = pow(smoothstep(0.4, 0.9, n), 2.0);
+    // keep the centre (where the text sits) a touch darker
+    float centre = 1.0 - 0.55 * smoothstep(0.55, 0.0, length((vUv - 0.5) * vec2(1.0, 1.3)));
+    vec3 col = (vec3(0.55, 0.16, 0.05) * warm * 0.16 + vec3(0.09, 0.14, 0.34) * cool * 0.2) * centre;
+    gl_FragColor = vec4(col, 1.0);
   }
 `
 
@@ -233,7 +287,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
   const core = new THREE.Mesh(new THREE.TubeGeometry(curve, tubeSeg, 0.045, 8, false), lineMat(0, 1, '#ff5a1f', '#23262e'))
   const glow = new THREE.Mesh(
     new THREE.TubeGeometry(curve, tubeSeg, small ? 0.34 : 0.26, 12, false),
-    lineMat(small ? 1.2 : 0.8, 1, '#ff5a1f', '#000000', additive)
+    lineMat(1.15, 1, '#ff5a1f', '#000000', additive)
   )
   scene.add(core, glow)
 
@@ -397,32 +451,77 @@ export function createWorld(canvas, { stations, reduced, small }) {
   })
   scene.add(new THREE.Points(starGeo, starMat))
 
-  // Speed streaks that rush past the camera when you scroll fast.
-  const streakCount = reduced ? 0 : small ? 70 : 160
-  const stPos = new Float32Array(streakCount * 6)
-  const streaks = []
-  for (let i = 0; i < streakCount; i++) {
-    const a = Math.random() * Math.PI * 2
-    const r = 1.6 + Math.random() * 6
-    streaks.push({ x: Math.cos(a) * r, y: Math.sin(a) * r * 0.75, z: -2 - Math.random() * 60, s: 0.6 + Math.random() * 0.8 })
+  // Far sky that stays at infinity.
+  const skyCount = small ? 1200 : 2400
+  const skyPos = new Float32Array(skyCount * 3)
+  const skyRand = new Float32Array(skyCount)
+  const skyCol = new Float32Array(skyCount * 3)
+  for (let i = 0; i < skyCount; i++) {
+    const v = new THREE.Vector3().randomDirection().multiplyScalar(180)
+    skyPos.set([v.x, v.y, v.z], i * 3)
+    skyRand[i] = Math.random()
+    const c = Math.random() < 0.1 ? warm : Math.random() < 0.35 ? cool : white
+    skyCol.set([c.r, c.g, c.b], i * 3)
   }
+  const skyGeo = new THREE.BufferGeometry()
+  skyGeo.setAttribute('position', new THREE.BufferAttribute(skyPos, 3))
+  skyGeo.setAttribute('aRand', new THREE.BufferAttribute(skyRand, 1))
+  skyGeo.setAttribute('aColor', new THREE.BufferAttribute(skyCol, 3))
+  const sky = new THREE.Points(
+    skyGeo,
+    new THREE.ShaderMaterial({
+      vertexShader: skyVert,
+      fragmentShader: starFrag,
+      uniforms: { uTime, uPixel: { value: dpr } },
+      ...additive,
+    })
+  )
+  sky.frustumCulled = false
+  sky.renderOrder = -5
+  scene.add(sky)
+
+  // Nebula, drawn first and behind everything.
+  const nebulaMat = new THREE.ShaderMaterial({
+    vertexShader: nebulaVert,
+    fragmentShader: nebulaFrag,
+    uniforms: { uTime, uShift: { value: 0 }, uAspect: { value: new THREE.Vector2(1, 1) }, uLook: { value: new THREE.Vector2() } },
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const nebula = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), nebulaMat)
+  nebula.frustumCulled = false
+  nebula.renderOrder = -10
+  scene.add(nebula)
+
+  // Space dust right around the camera: soft points that drift past at rest and
+  // stretch into streaks when you scroll fast. They wrap around, so there is no end.
+  const dustCount = reduced ? 0 : small ? 220 : 420
+  const dust = []
+  const dPos = new Float32Array(dustCount * 3)
+  const dRand = new Float32Array(dustCount)
+  const dCol = new Float32Array(dustCount * 3)
+  const lPosStreak = new Float32Array(dustCount * 6)
+  for (let i = 0; i < dustCount; i++) {
+    const a = Math.random() * Math.PI * 2
+    const r = 1.2 + Math.pow(Math.random(), 0.7) * 9
+    dust.push({ x: Math.cos(a) * r, y: Math.sin(a) * r * 0.7, z: -1 - Math.random() * 45, s: 0.5 + Math.random() })
+    dRand[i] = Math.random()
+    const c = Math.random() < 0.25 ? warm : white
+    dCol.set([c.r, c.g, c.b], i * 3)
+  }
+  const dustGeo = new THREE.BufferGeometry()
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3))
+  dustGeo.setAttribute('aRand', new THREE.BufferAttribute(dRand, 1))
+  dustGeo.setAttribute('aColor', new THREE.BufferAttribute(dCol, 3))
+  const dustPts = new THREE.Points(dustGeo, starMat)
+  dustPts.frustumCulled = false
   const streakGeo = new THREE.BufferGeometry()
-  streakGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3))
-  const streakMat = new THREE.LineBasicMaterial({ color: 0xffd2b8, opacity: 0, ...additive, fog: false })
+  streakGeo.setAttribute('position', new THREE.BufferAttribute(lPosStreak, 3))
+  const streakMat = new THREE.LineBasicMaterial({ color: 0xffe2d0, opacity: 0, ...additive, fog: false })
   const streakLines = new THREE.LineSegments(streakGeo, streakMat)
   streakLines.frustumCulled = false
-  camera.add(streakLines)
-
-  // Glow: bloom on bigger screens; phones rely on the soft glow tube and halos.
-  let composer = null
-  let bloom = null
-  if (!small) {
-    composer = new EffectComposer(renderer)
-    composer.addPass(new RenderPass(scene, camera))
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.35, 0.6)
-    composer.addPass(bloom)
-    composer.addPass(new OutputPass())
-  }
+  if (dustCount) camera.add(dustPts, streakLines)
 
   // Where the camera is along the ride: before the route, along it, after it.
   const firstU = stationObjs[0].u - 0.022
@@ -447,11 +546,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
     const w = window.innerWidth
     const h = window.innerHeight
     renderer.setSize(w, h, false)
-    if (composer) {
-      composer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1))
-      composer.setSize(w, h)
-      bloom.resolution.set(w * 0.35, h * 0.35)
-    }
+    nebulaMat.uniforms.uAspect.value.set(w / h, 1)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
@@ -471,7 +566,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
     if (!reduced) uTime.value = time
 
     const prev = current
-    current += (target - current) * (reduced ? 1 : 1 - Math.pow(0.0015, dt))
+    current += (target - current) * (reduced ? 1 : 1 - Math.pow(0.006, dt))
     const speed = dt > 0 ? Math.abs(current - prev) / dt : 0
     vel += (Math.min(speed * 60, 1) - vel) * 0.12
     mouse.sx += (mouse.x - mouse.sx) * 0.05
@@ -494,7 +589,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
     camera.rotateZ(reduced ? 0 : -roll - mouse.sx * 0.04)
     uProgress.value = u
     head.position.copy(curve.getPointAt(Math.min(u + 0.0005, 1)))
-    head.material.opacity = (composer ? 0.55 : 0.95) * (reduced ? 1 : 0.9 + Math.sin(time * 3) * 0.1)
+    head.material.opacity = 0.95 * (reduced ? 1 : 0.9 + Math.sin(time * 3) * 0.1)
 
     // A little extra lens and streaks when moving fast.
     const fovTarget = baseFov + (reduced ? 0 : vel * 14)
@@ -503,18 +598,32 @@ export function createWorld(canvas, { stations, reduced, small }) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    if (streakCount) {
-      const rush = 8 + vel * 160
-      for (let i = 0; i < streakCount; i++) {
-        const s = streaks[i]
-        s.z += rush * s.s * dt
-        if (s.z > -1) s.z -= 62
-        const len = 0.05 + vel * 4 * s.s
-        stPos.set([s.x, s.y, s.z, s.x, s.y, s.z - len], i * 6)
+    if (dustCount) {
+      const rush = 1.2 + vel * 170
+      const len = vel * 5
+      for (let i = 0; i < dustCount; i++) {
+        const d = dust[i]
+        d.z += rush * d.s * dt
+        if (d.z > -0.8) {
+          d.z -= 46
+          const a = Math.random() * Math.PI * 2
+          const r = 1.2 + Math.pow(Math.random(), 0.7) * 9
+          d.x = Math.cos(a) * r
+          d.y = Math.sin(a) * r * 0.7
+        }
+        dPos[i * 3] = d.x
+        dPos[i * 3 + 1] = d.y
+        dPos[i * 3 + 2] = d.z
+        lPosStreak.set([d.x, d.y, d.z, d.x, d.y, d.z - len * d.s], i * 6)
       }
+      dustGeo.attributes.position.needsUpdate = true
       streakGeo.attributes.position.needsUpdate = true
-      streakMat.opacity = Math.min(0.08 + vel * 0.9, 0.85)
+      streakMat.opacity = Math.min(vel * 1.4, 0.75)
     }
+    sky.position.copy(camera.position)
+    nebulaMat.uniforms.uShift.value = u * 6
+    nebulaMat.uniforms.uLook.value.set(mouse.sx * 0.06 - roll * 0.4, mouse.sy * 0.04)
+    const labelGate = THREE.MathUtils.smoothstep(current, firstU - 0.012, firstU - 0.002)
 
     for (const s of stationObjs) {
       const passed = u >= s.u - 0.024
@@ -539,7 +648,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
       s.beam.material.uniforms.uOpacity.value = (s.arrived ? 0.32 : 0.12) + s.pulse * 0.6
       const dist = camera.position.distanceTo(s.group.position)
       s.label.material.opacity =
-        THREE.MathUtils.clamp((34 - dist) / 14, 0, 1) * THREE.MathUtils.clamp((dist - 5) / 4, 0, 1) * 0.9
+        THREE.MathUtils.clamp((34 - dist) / 14, 0, 1) * THREE.MathUtils.clamp((dist - 5) / 4, 0, 1) * 0.9 * labelGate
     }
 
     if (zero.visible) {
@@ -551,20 +660,15 @@ export function createWorld(canvas, { stations, reduced, small }) {
       zeroBeam.lookAt(tmp.set(camera.position.x, zero.position.y + 15, camera.position.z))
     }
 
-    if (composer) composer.render()
-    else renderer.render(scene, camera)
+    renderer.render(scene, camera)
 
-    // Slow machine? Step quality down rather than stutter: first the bloom, then sharpness.
+    // Slow machine? Lower the sharpness a step rather than stutter. The look stays the same.
     if (quality > 0 && elapsed > 3) {
       slowSum += dt
       slowN++
       if (slowN === 120) {
         if (slowSum / slowN > 0.022) {
-          if (composer) {
-            composer.dispose()
-            composer = null
-            glow.material.uniforms.uGlow.value = 1.3
-          } else renderer.setPixelRatio(1)
+          renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() - 0.5))
           quality--
           resize()
         }
@@ -619,7 +723,6 @@ export function createWorld(canvas, { stations, reduced, small }) {
       glowTex.dispose()
       headTex.dispose()
       labelTextures.forEach((t) => t.dispose())
-      composer?.dispose()
       renderer.dispose()
     },
   }
