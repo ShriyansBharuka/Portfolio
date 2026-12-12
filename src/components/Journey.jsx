@@ -25,7 +25,7 @@ function Panel({ s, i }) {
     <article
       id={s.id}
       data-name={s.name}
-      className="panel relative flex w-full shrink-0 items-center md:h-full md:w-[min(82vw,1100px)] md:px-[4vw]"
+      className="panel relative flex w-full shrink-0 items-center md:h-full md:w-[min(82vw,1100px)] md:px-[4vw] md:pb-6 md:pt-36"
     >
       <div className="relative w-full">
         <span
@@ -35,7 +35,7 @@ function Panel({ s, i }) {
           {String(i + 1).padStart(2, "0")}
         </span>
         <div
-          className={`p-card relative overflow-hidden rounded-[28px] border ${k.border} bg-night-2/60 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_30px_80px_-30px_rgba(0,0,0,0.8)] backdrop-blur-sm [transform-style:preserve-3d] sm:p-10`}
+          className={`p-card relative overflow-hidden rounded-[28px] border ${k.border} bg-night-2/60 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_30px_80px_-30px_rgba(0,0,0,0.8)] backdrop-blur-sm [transform-style:preserve-3d] sm:p-10 md:[@media(max-height:820px)]:p-7`}
         >
           <div className="p-glare pointer-events-none absolute inset-0 opacity-0 [background:radial-gradient(600px_circle_at_var(--gx,50%)_var(--gy,50%),rgba(255,255,255,0.09),transparent_40%)]" />
           <div className="p-in flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.18em]">
@@ -45,13 +45,13 @@ function Panel({ s, i }) {
             </span>
             <span className="text-chalk-mute">{s.when}</span>
           </div>
-          <h3 className="mt-6 break-words font-display text-[7.6vw] font-extrabold uppercase leading-[0.95] tracking-[-0.02em] md:text-[clamp(2.4rem,4.6vw,5rem)]">
+          <h3 className="mt-6 md:[@media(max-height:820px)]:mt-3 break-words font-display text-[7.6vw] font-extrabold uppercase leading-[0.95] tracking-[-0.02em] md:text-[clamp(2rem,min(4.6vw,8vh),5rem)]">
             <span className="mask">
               <span className="p-title block">{s.name}</span>
             </span>
           </h3>
-          <p className="p-in mt-5 max-w-[30ch] font-display text-xl font-semibold leading-snug sm:text-2xl">{s.tagline}</p>
-          <div className="mt-6 grid gap-6 md:grid-cols-[1.4fr_1fr] md:items-end">
+          <p className="p-in mt-5 md:[@media(max-height:820px)]:mt-3 max-w-[30ch] font-display text-xl font-semibold leading-snug sm:text-2xl">{s.tagline}</p>
+          <div className="mt-6 md:[@media(max-height:820px)]:mt-4 grid gap-6 md:grid-cols-[1.4fr_1fr] md:items-end">
             <p className="p-in max-w-[52ch] leading-relaxed text-chalk-dim">{s.body}</p>
             {metric && (
               <div className="p-in md:text-right">
@@ -67,7 +67,7 @@ function Panel({ s, i }) {
               </div>
             )}
           </div>
-          <div className="p-in mt-7 flex flex-wrap items-center gap-2">
+          <div className="p-in mt-7 md:[@media(max-height:820px)]:mt-4 flex flex-wrap items-center gap-2">
             {s.stack.map((t) => (
               <span key={t} className="rounded-full border border-white/15 px-3 py-1 font-mono text-[11px] text-chalk-dim">
                 {t}
@@ -75,7 +75,7 @@ function Panel({ s, i }) {
             ))}
           </div>
           {s.links?.length > 0 && (
-            <div className="p-in mt-7 flex flex-wrap gap-3">
+            <div className="p-in mt-7 md:[@media(max-height:820px)]:mt-4 flex flex-wrap gap-3">
               {s.links.map((l) => (
                 <a
                   key={l.href}
@@ -232,7 +232,7 @@ export default function Journey() {
         start: 'top center',
         endTrigger: track.current,
         end: 'bottom center',
-        onLeaveBack: () => emit('line:active', null),
+        onLeaveBack: () => requestAnimationFrame(() => emit('line:active', null)),
         onLeave: () => emit('line:active', 'Next stop'),
       })
 
