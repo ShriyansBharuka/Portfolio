@@ -223,6 +223,7 @@ export default function Journey() {
         endTrigger: track.current,
         end: 'bottom center',
         onLeaveBack: () => emit('line:active', null),
+        onLeave: () => emit('line:active', 'Next stop'),
       })
 
       // Cards tilt toward the pointer.
