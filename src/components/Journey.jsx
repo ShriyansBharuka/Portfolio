@@ -158,14 +158,36 @@ export default function Journey() {
           containerAnimation,
           start: containerAnimation ? 'left center' : 'top center',
           end: containerAnimation ? 'right center' : 'bottom center',
-          onToggle: (self) => self.isActive && emit('line:active', panel.dataset.name),
           onEnter: () => reduced && countUp(panel),
         })
+      // The "Now at" label follows whichever card is nearest the middle of the screen.
+      let current = null
+      let horizontal = false
+      const setActive = (name) => {
+        if (name === current) return
+        current = name
+        emit('line:active', name)
+      }
+      const pickActive = () => {
+        const mid = horizontal ? window.innerWidth / 2 : window.innerHeight / 2
+        let best = null
+        let bestD = Infinity
+        for (const panel of panels) {
+          const r = panel.getBoundingClientRect()
+          const d = Math.abs((horizontal ? r.left + r.width / 2 : r.top + r.height / 2) - mid)
+          if (d < bestD) {
+            bestD = d
+            best = panel
+          }
+        }
+        if (best) setActive(best.dataset.name)
+      }
 
       const mm = gsap.matchMedia()
 
       // Wide screens: the stations slide past sideways while the section stays pinned.
       mm.add('(min-width: 900px) and (prefers-reduced-motion: no-preference)', () => {
+        horizontal = true
         const dist = () => track.current.scrollWidth - window.innerWidth
         const slide = gsap.to(track.current, {
           x: () => -dist(),
@@ -181,6 +203,7 @@ export default function Journey() {
             onUpdate: (self) => {
               gsap.set(fill.current, { scaleX: self.progress })
               gsap.set(train.current, { left: `${self.progress * 100}%` })
+              pickActive()
             },
           },
         })
@@ -202,6 +225,7 @@ export default function Journey() {
 
       // Phones and reduced motion: a vertical list where each card swings into place.
       mm.add('(max-width: 899px), (prefers-reduced-motion: reduce)', () => {
+        horizontal = false
         panels.forEach((panel) => {
           enter(panel, null)
           markActive(panel, null)
@@ -221,6 +245,7 @@ export default function Journey() {
           onUpdate: (self) => {
             gsap.set(fill.current, { scaleX: self.progress })
             gsap.set(train.current, { left: `${self.progress * 100}%` })
+            pickActive()
           },
         })
         publish(vt)
@@ -232,8 +257,10 @@ export default function Journey() {
         start: 'top center',
         endTrigger: track.current,
         end: 'bottom center',
-        onLeaveBack: () => requestAnimationFrame(() => emit('line:active', null)),
-        onLeave: () => emit('line:active', 'Next stop'),
+        onEnter: () => pickActive(horizontal),
+        onEnterBack: () => pickActive(horizontal),
+        onLeaveBack: () => setActive(null),
+        onLeave: () => setActive('Next stop'),
       })
 
       // Cards tilt toward the pointer.
