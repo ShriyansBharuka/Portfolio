@@ -66,9 +66,7 @@ export default function OffTheMap() {
               You found it.
             </h2>
             <p className="mt-5 leading-relaxed text-chalk-dim">
-              Look at the line behind this page: your station just lit up.{' '}
-              [YOUR REWARD: e.g. a link to your favourite CTF write-up, or "Message me the flag on LinkedIn and I will add
-              you to the list of people who found it."]
+              Look at the line behind this page: your station just lit up. Not many people get this far.
             </p>
           </>
         ) : (
