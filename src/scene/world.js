@@ -419,7 +419,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
   if (!small) {
     composer = new EffectComposer(renderer)
     composer.addPass(new RenderPass(scene, camera))
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.8, 0.45, 0.28)
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.35, 0.6)
     composer.addPass(bloom)
     composer.addPass(new OutputPass())
   }
@@ -567,7 +567,7 @@ export function createWorld(canvas, { stations, reduced, small }) {
           } else renderer.setPixelRatio(1)
           quality--
           resize()
-        } else quality = 0
+        }
         slowSum = 0
         slowN = 0
       }
