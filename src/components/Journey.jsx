@@ -113,6 +113,7 @@ export default function Journey() {
       window.__lineBounds = { start: st.start, end: st.end }
       emit('line:bounds', window.__lineBounds)
     }
+    let removeScroll = () => {}
     const ctx = gsap.context(() => {
       const panels = gsap.utils.toArray('.panel')
       const countUp = (panel) => {
@@ -251,6 +252,19 @@ export default function Journey() {
         publish(vt)
       })
 
+      // Above or below the route, the label says so, however you got there (even a jump).
+      const onScroll = () => {
+        const bnd = window.__lineBounds
+        if (!bnd) return
+        const y = window.scrollY
+        const h = window.innerHeight
+        if (y < bnd.start - h * 0.5) setActive(null)
+        else if (y > bnd.end + h * 0.5) setActive('Next stop')
+        else pickActive()
+      }
+      window.addEventListener('scroll', onScroll, { passive: true })
+      removeScroll = () => window.removeEventListener('scroll', onScroll)
+
       // Leaving the route above or below resets the header.
       ScrollTrigger.create({
         trigger: root.current,
@@ -289,7 +303,10 @@ export default function Journey() {
         })
       }
     }, root)
-    return () => ctx.revert()
+    return () => {
+      removeScroll()
+      ctx.revert()
+    }
   }, [])
 
   return (
