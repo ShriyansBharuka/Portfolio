@@ -6,13 +6,15 @@ export default function Nav() {
   const [where, setWhere] = useState('Departure')
   const textRef = useRef(null)
   const bar = useRef(null)
+  const roll = useRef(null)
 
   useEffect(
     () =>
       on('line:active', (name) => {
         const next = name || 'Departure'
         if (!textRef.current) return setWhere(next)
-        gsap
+        roll.current?.kill()
+        roll.current = gsap
           .timeline()
           .to(textRef.current, { yPercent: -110, duration: 0.25, ease: 'power2.in' })
           .add(() => setWhere(next))
@@ -37,7 +39,7 @@ export default function Nav() {
           href="#top"
           onClick={(e) => go(e, '#top')}
           data-magnetic
-          className="grid h-11 w-11 place-items-center rounded-full bg-ember font-display text-sm font-extrabold text-night"
+          className="grid h-11 w-11 place-items-center rounded-full bg-ember font-display text-sm font-extrabold text-night transition-colors duration-500 [.on-ember_&]:bg-night [.on-ember_&]:text-ember"
           aria-label="Back to the top"
         >
           SB
@@ -58,7 +60,7 @@ export default function Nav() {
           href="#contact"
           onClick={(e) => go(e, '#contact')}
           data-magnetic
-          className="hidden rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ember hover:text-ember sm:inline-block"
+          className="hidden rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold transition-colors duration-500 hover:border-ember hover:text-ember sm:inline-block [.on-ember_&]:border-night [.on-ember_&]:bg-night [.on-ember_&]:text-chalk"
         >
           Get on board
         </a>

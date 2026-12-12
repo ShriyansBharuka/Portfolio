@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { contact } from '../data/route'
-import { gsap, reducedMotion } from '../lib/motion'
+import { gsap, ScrollTrigger, reducedMotion } from '../lib/motion'
 import { Chars } from './Split'
 
 // An orange circle grows out of the bottom of the screen and swallows the page.
@@ -32,6 +32,18 @@ export default function Contact() {
     return () => ctx.revert()
   }, [])
 
+  // The top bar turns dark once the orange has covered the screen.
+  useLayoutEffect(() => {
+    const ctx = gsap.context(() => {
+      ScrollTrigger.create({
+        trigger: root.current,
+        start: reducedMotion() ? 'top 10%' : 'top 15%',
+        onToggle: (self) => document.documentElement.classList.toggle('on-ember', self.isActive),
+      })
+    }, root)
+    return () => ctx.revert()
+  }, [])
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(contact.email)
@@ -45,7 +57,7 @@ export default function Contact() {
   return (
     <section id="contact" ref={root} className="relative min-h-[100svh] overflow-hidden text-night">
       <div className="c-bg absolute inset-0 bg-ember" />
-      <div className="relative flex min-h-[100svh] flex-col justify-center px-4 py-24 sm:px-8">
+      <div className="relative flex min-h-[100svh] flex-col justify-center px-4 pb-24 pt-28 sm:px-8 sm:pt-32">
         <p className="font-mono text-xs uppercase tracking-[0.2em]">05 / Next stop</p>
         <h2 className="c-big mt-6 font-display font-extrabold uppercase leading-[0.85] tracking-[-0.03em]">
           <Chars text="Get on" className="block text-[14vw] sm:text-[12vw]" />
